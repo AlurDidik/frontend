@@ -1,173 +1,178 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { AuthFeedback } from '@/components/auth/auth-feedback'
+import { AuthShell } from '@/components/auth/auth-shell'
+import { Field } from '@/components/auth/field'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useRegisterForm } from '@/hooks/use-register-form'
+import { t } from '@/lib/locales'
+
+const copy = t.auth
+const ROLE_OPTIONS = [
+  { value: 'APPLICANT', label: copy.register.roles.APPLICANT },
+  { value: 'STUDENT', label: copy.register.roles.STUDENT },
+  { value: 'TEACHER', label: copy.register.roles.TEACHER },
+  { value: 'HOMEROOM_TEACHER', label: copy.register.roles.HOMEROOM_TEACHER },
+  { value: 'OPERATOR', label: copy.register.roles.OPERATOR },
+  { value: 'ADMIN', label: copy.register.roles.ADMIN },
+] as const
 
 export default function RegisterPage() {
-  const router = useRouter()
-  const [isLoading, setIsLoading] = useState(false)
-  const [formErrors, setFormErrors] = useState<{
-    username?: string
-    email?: string
-    password?: string
-    fullName?: string
-    roleCode?: string
-  }>({})
+  const { isLoading, formErrors, error, result, onSubmit } = useRegisterForm()
 
-  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setIsLoading(true)
-    const formData = new FormData(e.currentTarget)
-    const username = (formData.get('username') as string | null)?.trim()
-    const email = (formData.get('email') as string | null)?.trim()
-    const password = formData.get('password') as string | null
-    const fullName = (formData.get('fullName') as string | null)?.trim()
-    const roleCode = formData.get('roleCode') as string | null
+  if (result) {
+    return (
+      <AuthShell
+        eyebrow={copy.register.successEyebrow}
+        title={copy.register.successTitle}
+        description={copy.register.successDescription}
+        footer={
+          <p className="text-sm text-muted-foreground">
+            {copy.register.alreadyVerified}{' '}
+            <Link href="/login" className="font-medium text-primary hover:underline">
+              {copy.common.toLoginAccount}
+            </Link>
+          </p>
+        }
+      >
+        <div className="space-y-5">
+          <AuthFeedback variant="success" title={copy.register.successMessageTitle}>
+            {copy.register.successMessage(result.username, result.role_code)}
+          </AuthFeedback>
 
-    if (!username) {
-      setFormErrors({ username: 'Username wajib diisi' })
-      setIsLoading(false)
-      return
-    }
-    if (!email) {
-      setFormErrors({ email: 'Email wajib diisi' })
-      setIsLoading(false)
-      return
-    }
-    if (!password) {
-      setFormErrors({ password: 'Password wajib diisi' })
-      setIsLoading(false)
-      return
-    }
-    if (!fullName) {
-      setFormErrors({ fullName: 'Nama lengkap wajib diisi' })
-      setIsLoading(false)
-      return
-    }
-    if (!roleCode) {
-      setFormErrors({ roleCode: 'Role wajib dipilih' })
-      setIsLoading(false)
-      return
-    }
-    setFormErrors({})
+          <div className="rounded-xl border border-border bg-muted/30 p-4">
+            <p className="text-sm font-medium text-foreground">{copy.register.tokenTitle}</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{copy.register.tokenDescription}</p>
+            <code className="mt-3 block break-all rounded-lg border border-border/80 bg-background px-3 py-2 text-xs text-foreground">
+              {result.verification_token}
+            </code>
+          </div>
 
-    try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL ?? ''}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, email, password, fullName, roleCode }),
-      })
-      const result = await response.json()
-
-      if (result.success) {
-        alert('Registrasi berhasil! Silakan verifikasi akun Anda.')
-        router.push('/login')
-      } else {
-        alert(result.error || 'Registrasi gagal')
-      }
-    } catch {
-      alert('Gagal terhubung ke server')
-    } finally {
-      setIsLoading(false)
-    }
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button asChild className="flex-1" size="lg">
+              <Link href={`/verifikasi?token=${encodeURIComponent(result.verification_token)}`}>
+                {copy.register.continueVerify}
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="flex-1" size="lg">
+              <Link href="/login">{copy.common.toLogin}</Link>
+            </Button>
+          </div>
+        </div>
+      </AuthShell>
+    )
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Daftar Akun Baru</CardTitle>
-          <CardDescription>Buat akun baru untuk melanjutkan ke AlurDidik</CardDescription>
-        </CardHeader>
+    <AuthShell
+      eyebrow={copy.register.eyebrow}
+      title={copy.register.title}
+      description={copy.register.description}
+      footer={
+        <p className="text-sm text-muted-foreground">
+          {copy.register.hasAccount}{' '}
+          <Link href="/login" className="font-medium text-primary hover:underline">
+            {copy.register.loginLink}
+          </Link>
+        </p>
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-5" noValidate>
+        {error ? <AuthFeedback variant="error">{error}</AuthFeedback> : null}
 
-        <form onSubmit={onSubmit}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input id="username" name="username" type="text" placeholder="username" />
-              {formErrors.username && (
-                <p className="text-sm text-destructive">{formErrors.username}</p>
-              )}
-            </div>
+        <Field label={copy.register.fullName} htmlFor="fullName" error={formErrors.full_name}>
+          <Input
+            id="fullName"
+            name="fullName"
+            type="text"
+            autoComplete="name"
+            placeholder={copy.register.fullNamePlaceholder}
+            aria-invalid={!!formErrors.full_name}
+            aria-describedby={formErrors.full_name ? 'fullName-error' : undefined}
+            className="h-10"
+          />
+        </Field>
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" placeholder="email@domain.com" />
-              {formErrors.email && (
-                <p className="text-sm text-destructive">{formErrors.email}</p>
-              )}
-            </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label={copy.register.username} htmlFor="username" error={formErrors.username}>
+            <Input
+              id="username"
+              name="username"
+              type="text"
+              autoComplete="username"
+              placeholder={copy.register.usernamePlaceholder}
+              aria-invalid={!!formErrors.username}
+              aria-describedby={formErrors.username ? 'username-error' : undefined}
+              className="h-10"
+            />
+          </Field>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Kata Sandi</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="Masukkan kata sandi"
-              />
-              {formErrors.password && (
-                <p className="text-sm text-destructive">{formErrors.password}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="fullName">Nama Lengkap</Label>
-              <Input id="fullName" name="fullName" type="text" placeholder="Nama lengkap" />
-              {formErrors.fullName && (
-                <p className="text-sm text-destructive">{formErrors.fullName}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="roleCode">Role</Label>
-              <select
-                id="roleCode"
-                name="roleCode"
-                defaultValue=""
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="" disabled>
-                  Pilih role
+          <Field label={copy.register.role} htmlFor="roleCode" hint={copy.register.roleHint}>
+            <select
+              id="roleCode"
+              name="roleCode"
+              defaultValue="APPLICANT"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {ROLE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
                 </option>
-                <option value="APPLICANT">Pendaftar PPDB</option>
-                <option value="STUDENT">Siswa</option>
-                <option value="TEACHER">Guru Mapel</option>
-                <option value="HOMEROOM_TEACHER">Wali Kelas</option>
-                <option value="OPERATOR">Operator PPDB</option>
-                <option value="ADMIN">Admin</option>
-              </select>
-              {formErrors.roleCode && (
-                <p className="text-sm text-destructive">{formErrors.roleCode}</p>
-              )}
-            </div>
-          </CardContent>
+              ))}
+            </select>
+          </Field>
+        </div>
 
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Mendaftar...' : 'Daftar Akun'}
-            </Button>
-            <p className="text-center text-sm text-muted-foreground">
-              Sudah punya akun?{' '}
-              <Link href="/login" className="font-medium text-primary hover:underline">
-                Masuk ke akun
-              </Link>
-            </p>
-          </CardFooter>
-        </form>
-      </Card>
-    </div>
+        <Field label={copy.register.email} htmlFor="email" error={formErrors.email} optional>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder={copy.register.emailPlaceholder}
+            aria-invalid={!!formErrors.email}
+            aria-describedby={formErrors.email ? 'email-error' : undefined}
+            className="h-10"
+          />
+        </Field>
+
+        <Field label={copy.register.phone} htmlFor="phone" optional>
+          <Input
+            id="phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            placeholder={copy.register.phonePlaceholder}
+            className="h-10"
+          />
+        </Field>
+
+        <Field
+          label={copy.common.password}
+          htmlFor="password"
+          error={formErrors.password}
+          hint={!formErrors.password ? copy.register.passwordHint : undefined}
+        >
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder={copy.register.passwordPlaceholder}
+            aria-invalid={!!formErrors.password}
+            aria-describedby={formErrors.password ? 'password-error' : 'password-hint'}
+            className="h-10"
+          />
+        </Field>
+
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? copy.register.submitting : copy.register.submit}
+        </Button>
+
+        <p className="text-xs leading-5 text-muted-foreground">{copy.register.terms}</p>
+      </form>
+    </AuthShell>
   )
 }
