@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles */
+:root {
+  --background: oklab(207 26% 13%);
+  --foreground: oklab(210 40% 98%);
+  --card: oklab(210 40% 98%);
+  --card-foreground: oklab(207 26% 13%);
+  --popover: oklab(210 40% 98%);
+  --popover-foreground: oklab(207 26% 13%);
+  --primary: oklab(215 92% 46%);
+  --primary-foreground: oklab(210 40% 98%);
+  --secondary: oklab(43 96% 56%);
+  --secondary-foreground: oklab(210 40% 98%);
+  --muted: oklab(210 14.3% 95.9%);
+  --muted-foreground: oklab(215 16.2% 46.9%);
+  --accent: oklab(39 89% 55%);
+  --accent-foreground: oklab(210 40% 98%);
+}
