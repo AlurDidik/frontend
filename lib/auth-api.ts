@@ -8,6 +8,13 @@ export type ApiError = {
 }
 
 import { t } from '@/lib/locales'
+import {
+  clearSession,
+  clearSessionCookie,
+  getSession,
+  saveSession,
+  syncSessionCookie,
+} from '@/lib/session'
 
 export class AuthApiError extends Error {
   status: number
@@ -27,14 +34,84 @@ export class AuthApiError extends Error {
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? ''
 
-async function request<T>(path: string, init: RequestInit): Promise<T> {
+let refreshPromise: Promise<LoginResponse | null> | null = null
+
+async function tryRefreshSession(): Promise<LoginResponse | null> {
+  if (typeof window === 'undefined') return null
+  const session = getSession()
+  if (!session?.refreshToken) return null
+
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${BASE}/api/v1/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            refresh_token: session.refreshToken,
+            ip_address: '0.0.0.0',
+          }),
+        })
+        if (!res.ok) return null
+        const refreshed = (await res.json()) as LoginResponse
+        const payload = {
+          access_token: refreshed.access_token,
+          refresh_token: refreshed.refresh_token,
+          token_type: refreshed.token_type,
+          expires_in: refreshed.expires_in,
+        }
+        saveSession(payload)
+        await syncSessionCookie(payload)
+        return refreshed
+      } catch {
+        return null
+      } finally {
+        refreshPromise = null
+      }
+    })()
+  }
+
+  return refreshPromise
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  options?: { skipAutoRefresh?: boolean },
+): Promise<T> {
+  const session = typeof window !== 'undefined' ? getSession() : null
+  const authHeaders: Record<string, string> =
+    session?.accessToken &&
+    path !== '/api/v1/auth/login' &&
+    path !== '/api/v1/auth/register'
+      ? { Authorization: `Bearer ${session.accessToken}` }
+      : {}
+
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      ...authHeaders,
       ...(init.headers || {}),
     },
   })
+
+  if (
+    res.status === 401 &&
+    !options?.skipAutoRefresh &&
+    path !== '/api/v1/auth/login' &&
+    path !== '/api/v1/auth/refresh'
+  ) {
+    const refreshed = await tryRefreshSession()
+    if (refreshed) {
+      return request<T>(path, init, { skipAutoRefresh: true })
+    }
+    clearSession()
+    await clearSessionCookie()
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      window.location.replace('/login')
+    }
+  }
 
   const text = await res.text()
   let data: unknown = null
@@ -57,12 +134,10 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 
 export type LoginRequest = { identifier: string; password: string; ip_address: string }
 export type LoginResponse = {
-  user_id: number
-  username: string
-  full_name: string
-  role_codes: string[]
-  session_token: string
-  email?: string | null
+  access_token: string
+  refresh_token: string
+  token_type: string
+  expires_in: number
 }
 
 export type RegisterRequest = {
@@ -90,6 +165,12 @@ export type PasswordResetTokenResponse = {
 }
 
 export type UserPermissionsResponse = { user_id: number; permissions: string[] }
+
+export type AssignRoleRequest = {
+  user_id: number
+  role_code: string
+  assigned_by?: number | null
+}
 
 export const authApi = {
   login: (body: LoginRequest) =>
@@ -124,6 +205,9 @@ export const authApi = {
 
   permissions: (userId: number) =>
     request<UserPermissionsResponse>(`/api/v1/auth/users/${userId}/permissions`, { method: 'GET' }),
+
+  assignRole: (body: AssignRoleRequest) =>
+    request<MessageResponse>('/api/v1/auth/roles/assign', { method: 'POST', body: JSON.stringify(body) }),
 }
 
 export function getErrorMessage(err: unknown): string {

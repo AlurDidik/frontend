@@ -11,10 +11,10 @@ import { t } from '@/lib/locales'
 const copy = t.auth
 
 export default function DashboardPage() {
-  const { session } = useSessionGuard()
+  const { session, isChecking } = useSessionGuard()
   const { logout, isLoggingOut } = useLogout(session?.userId)
 
-  if (!session) {
+  if (isChecking || !session) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <Card className="w-full max-w-sm text-center border-border/80">

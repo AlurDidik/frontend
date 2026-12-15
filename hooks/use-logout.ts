@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authApi } from '@/lib/auth-api'
-import { clearSession } from '@/lib/session'
+import { clearSession, clearSessionCookie } from '@/lib/session'
 
 export function useLogout(userId?: number) {
   const router = useRouter()
@@ -18,6 +18,7 @@ export function useLogout(userId?: number) {
       // local logout still proceeds
     } finally {
       clearSession()
+      await clearSessionCookie()
       router.replace('/login')
       setIsLoggingOut(false)
     }

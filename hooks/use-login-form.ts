@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authApi, getErrorMessage, getFieldErrors } from '@/lib/auth-api'
 import { t } from '@/lib/locales'
-import { saveSession } from '@/lib/session'
+import { saveSession, syncSessionCookie } from '@/lib/session'
+import { toastApiError } from '@/lib/toast'
 
 export function useLoginForm() {
   const router = useRouter()
@@ -34,19 +35,21 @@ export function useLoginForm() {
         ip_address: '0.0.0.0',
       })
 
-      saveSession({
-        session_token: result.session_token,
-        user_id: result.user_id,
-        username: result.username,
-        full_name: result.full_name,
-        role_codes: result.role_codes ?? [],
-      })
+      const sessionPayload = {
+        access_token: result.access_token,
+        refresh_token: result.refresh_token,
+        token_type: result.token_type,
+        expires_in: result.expires_in,
+      }
+      saveSession(sessionPayload)
+      await syncSessionCookie(sessionPayload)
 
       router.push('/dashboard')
     } catch (err) {
       const fieldErrors = getFieldErrors(err)
       if (Object.keys(fieldErrors).length > 0) setFormErrors(fieldErrors)
       setError(getErrorMessage(err))
+      toastApiError(err, 'Login gagal')
     } finally {
       setIsLoading(false)
     }

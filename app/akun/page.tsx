@@ -16,16 +16,21 @@ import { t } from '@/lib/locales'
 const copy = t.auth
 
 export default function AccountPage() {
-  const { session } = useSessionGuard()
+  const { session, isChecking } = useSessionGuard()
   const { logout, isLoggingOut } = useLogout(session?.userId)
   const { permissions, error: permError, isLoading: loadingPerms, load: loadPermissions } = usePermissions(session?.userId)
   const { isSaving, error: pwError, fieldErrors: pwFieldErrors, success: pwSuccess, onSubmit: onChangePassword } =
     useChangePasswordForm(session?.userId)
 
-  if (!session) {
+  if (isChecking || !session) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <p className="text-sm text-muted-foreground">{copy.account.loading}</p>
+        <Card className="w-full max-w-sm text-center border-border/80">
+          <CardHeader>
+            <CardTitle>{copy.account.loading}</CardTitle>
+            <CardDescription>{copy.brand.name}</CardDescription>
+          </CardHeader>
+        </Card>
       </div>
     )
   }
@@ -46,6 +51,9 @@ export default function AccountPage() {
             </Link>
           </div>
           <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/admin/roles">Kelola Role</Link>
+            </Button>
             <Button asChild variant="ghost" size="sm">
               <Link href="/dashboard">{copy.common.toDashboard}</Link>
             </Button>

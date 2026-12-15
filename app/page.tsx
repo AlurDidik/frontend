@@ -1,7 +1,8 @@
-import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { t } from '@/lib/locales'
+import Link from 'next/link'
 
 const copy = t.auth
 
@@ -35,9 +36,14 @@ export default function Home() {
                 <Button asChild variant="outline" size="lg">
                   <Link href="/daftar">{copy.home.secondaryCta}</Link>
                 </Button>
-                <Button asChild variant="ghost" size="lg">
-                  <Link href="/dashboard">{copy.home.tertiaryCta}</Link>
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger>
+                    <Button asChild variant="ghost" size="lg">
+                      <Link href="/dashboard">{copy.home.tertiaryCta}</Link>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Memerlukan sesi login aktif</TooltipContent>
+                </Tooltip>
               </div>
               <p className="mt-5 text-sm text-muted-foreground">{copy.home.note}</p>
             </div>
