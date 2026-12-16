@@ -29,7 +29,11 @@ export function useForgotPasswordForm() {
     }
     setIsLoading(true)
     try {
-      const res = await authApi.requestPasswordReset({ identifier: id, channel, ip_address: '0.0.0.0' })
+      const res = await authApi.requestPasswordReset({
+        identifier: id,
+        channel,
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      })
       setIssuedToken(res.reset_token)
       setResetToken(res.reset_token)
       setExpiresAt(res.expires_at)
@@ -63,7 +67,11 @@ export function useForgotPasswordForm() {
 
     setIsLoading(true)
     try {
-      const res = await authApi.confirmPasswordReset({ token, new_password: newPassword, ip_address: '0.0.0.0' })
+      const res = await authApi.confirmPasswordReset({
+        token,
+        new_password: newPassword,
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      })
       setSuccess(res.message || t.auth.forgotPassword.successMessage)
     } catch (err) {
       setFieldErrors(getFieldErrors(err))

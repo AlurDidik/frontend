@@ -1,4 +1,6 @@
-export type ClassValue = string | number | boolean | undefined | null | ClassValue[]
+import type { ClassValue } from '@/types/common'
+
+export type { ClassValue }
 
 export function cn(...inputs: ClassValue[]): string {
   const classes: string[] = []

@@ -1,12 +1,3 @@
-export type ApiError = {
-  code: string
-  message: string
-  details?: { field: string; issue: string }[] | null
-  trace_id?: string | null
-  timestamp?: string | null
-  retry_after_seconds?: number | null
-}
-
 import { t } from '@/lib/locales'
 import {
   clearSession,
@@ -15,6 +6,54 @@ import {
   saveSession,
   syncSessionCookie,
 } from '@/lib/session'
+import type { ApiError, MessageResponse } from '@/types/api'
+import type {
+  AdminUserItem,
+  AssignRoleMenusRequest,
+  AssignRoleRequest,
+  AuditLogItem,
+  LoginRequest,
+  LoginResponse,
+  MenuItem,
+  MeResponse,
+  PasswordResetTokenResponse,
+  PermissionItem,
+  RegisterRequest,
+  RegisterResponse,
+  ResendVerificationRequest,
+  ResendVerificationResponse,
+  RoleItem,
+  UpdateUserStatusRequest,
+  UpsertMenuRequest,
+  UserMenusResponse,
+  UserPermissionsResponse,
+  UserSessionItem,
+} from '@/types/auth'
+
+export type {
+  AdminUserItem,
+  ApiError,
+  AssignRoleMenusRequest,
+  AssignRoleRequest,
+  AuditLogItem,
+  LoginRequest,
+  LoginResponse,
+  MenuItem,
+  MeResponse,
+  MessageResponse,
+  PasswordResetTokenResponse,
+  PermissionItem,
+  RegisterRequest,
+  RegisterResponse,
+  ResendVerificationRequest,
+  ResendVerificationResponse,
+  RoleItem,
+  UpdateUserStatusRequest,
+  UpsertMenuRequest,
+  UserMenusResponse,
+  UserPermissionsResponse,
+  UserSessionItem,
+}
 
 export class AuthApiError extends Error {
   status: number
@@ -49,7 +88,7 @@ async function tryRefreshSession(): Promise<LoginResponse | null> {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             refresh_token: session.refreshToken,
-            ip_address: '0.0.0.0',
+            user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
           }),
         })
         if (!res.ok) return null
@@ -132,46 +171,6 @@ async function request<T>(
   return data as T
 }
 
-export type LoginRequest = { identifier: string; password: string; ip_address: string }
-export type LoginResponse = {
-  access_token: string
-  refresh_token: string
-  token_type: string
-  expires_in: number
-}
-
-export type RegisterRequest = {
-  username: string
-  password: string
-  full_name: string
-  email?: string | null
-  phone?: string | null
-  role_code?: string | null
-}
-export type RegisterResponse = {
-  user_id: number
-  username: string
-  is_verified: boolean
-  verification_token: string
-  role_code: string
-}
-
-export type MessageResponse = { message: string }
-
-export type PasswordResetTokenResponse = {
-  reset_token: string
-  channel: string
-  expires_at: string
-}
-
-export type UserPermissionsResponse = { user_id: number; permissions: string[] }
-
-export type AssignRoleRequest = {
-  user_id: number
-  role_code: string
-  assigned_by?: number | null
-}
-
 export const authApi = {
   login: (body: LoginRequest) =>
     request<LoginResponse>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(body) }),
@@ -179,16 +178,26 @@ export const authApi = {
   register: (body: RegisterRequest) =>
     request<RegisterResponse>('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(body) }),
 
-  verify: (body: { token: string; ip_address?: string | null }) =>
+  verify: (body: { token: string; ip_address?: string | null; user_agent?: string | null }) =>
     request<MessageResponse>('/api/v1/auth/verify', { method: 'POST', body: JSON.stringify(body) }),
 
-  requestPasswordReset: (body: { identifier: string; channel: string; ip_address: string }) =>
+  requestPasswordReset: (body: {
+    identifier: string
+    channel: string
+    ip_address?: string | null
+    user_agent?: string | null
+  }) =>
     request<PasswordResetTokenResponse>('/api/v1/auth/password-reset/request', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
 
-  confirmPasswordReset: (body: { token: string; new_password: string; ip_address: string }) =>
+  confirmPasswordReset: (body: {
+    token: string
+    new_password: string
+    ip_address?: string | null
+    user_agent?: string | null
+  }) =>
     request<MessageResponse>('/api/v1/auth/password-reset/confirm', {
       method: 'POST',
       body: JSON.stringify(body),
@@ -197,7 +206,7 @@ export const authApi = {
   changePassword: (body: { user_id: number; current_password: string; new_password: string }) =>
     request<MessageResponse>('/api/v1/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
 
-  refresh: (body: { refresh_token: string; ip_address: string }) =>
+  refresh: (body: { refresh_token: string; ip_address?: string | null; user_agent?: string | null }) =>
     request<LoginResponse>('/api/v1/auth/refresh', { method: 'POST', body: JSON.stringify(body) }),
 
   logout: (body: { user_id: number }) =>
@@ -208,6 +217,73 @@ export const authApi = {
 
   assignRole: (body: AssignRoleRequest) =>
     request<MessageResponse>('/api/v1/auth/roles/assign', { method: 'POST', body: JSON.stringify(body) }),
+
+  me: () => request<MeResponse>('/api/v1/auth/me', { method: 'GET' }),
+
+  resendVerification: (body: ResendVerificationRequest) =>
+    request<ResendVerificationResponse>('/api/v1/auth/verify/resend', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  sessions: () => request<UserSessionItem[]>('/api/v1/auth/sessions', { method: 'GET' }),
+
+  revokeSession: (sessionId: string) =>
+    request<MessageResponse>(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'DELETE',
+    }),
+
+  menus: () => request<UserMenusResponse>('/api/v1/auth/menus', { method: 'GET' }),
+
+  upsertMenu: (body: UpsertMenuRequest) =>
+    request<MenuItem>('/api/v1/auth/menus', { method: 'POST', body: JSON.stringify(body) }),
+
+  assignRoleMenus: (body: AssignRoleMenusRequest) =>
+    request<MessageResponse>('/api/v1/auth/roles/menus', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  users: (params?: { search?: string; is_active?: boolean }) => {
+    const qs = new URLSearchParams()
+    if (params?.search) qs.set('search', params.search)
+    if (params?.is_active !== undefined) qs.set('is_active', String(params.is_active))
+    const query = qs.toString()
+    return request<AdminUserItem[]>(`/api/v1/auth/users${query ? `?${query}` : ''}`, {
+      method: 'GET',
+    })
+  },
+
+  updateUserStatus: (userId: number, body: UpdateUserStatusRequest) =>
+    request<AdminUserItem>(`/api/v1/auth/users/${userId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  deleteUser: (userId: number) =>
+    request<MessageResponse>(`/api/v1/auth/users/${userId}`, { method: 'DELETE' }),
+
+  roles: () => request<RoleItem[]>('/api/v1/auth/roles', { method: 'GET' }),
+
+  permissionsCatalog: () =>
+    request<PermissionItem[]>('/api/v1/auth/permissions', { method: 'GET' }),
+
+  assignRolePermissions: (roleId: number, permissionCodes: string[]) =>
+    request<MessageResponse>(`/api/v1/auth/roles/${roleId}/permissions`, {
+      method: 'POST',
+      body: JSON.stringify({ permission_codes: permissionCodes }),
+    }),
+
+  auditLogs: (params?: { user_id?: number; event_type?: string; limit?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.user_id !== undefined) qs.set('user_id', String(params.user_id))
+    if (params?.event_type) qs.set('event_type', params.event_type)
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit))
+    const query = qs.toString()
+    return request<AuditLogItem[]>(`/api/v1/auth/audit-logs${query ? `?${query}` : ''}`, {
+      method: 'GET',
+    })
+  },
 }
 
 export function getErrorMessage(err: unknown): string {

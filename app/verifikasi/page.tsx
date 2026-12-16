@@ -1,19 +1,53 @@
-'use client'
+"use client"
 
-import Link from 'next/link'
-import { Suspense } from 'react'
-import { AuthFeedback } from '@/components/auth/auth-feedback'
-import { AuthShell } from '@/components/auth/auth-shell'
-import { Field } from '@/components/auth/field'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { useVerifyForm } from '@/hooks/use-verify-form'
-import { t } from '@/lib/locales'
+import Link from "next/link"
+import { Suspense, useState } from "react"
+import { AuthFeedback } from "@/components/auth/auth-feedback"
+import { AuthShell } from "@/components/auth/auth-shell"
+import { Field } from "@/components/auth/field"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Separator } from "@/components/ui/separator"
+import { useVerifyForm } from "@/hooks/use-verify-form"
+import { authApi } from "@/lib/auth-api"
+import { t } from "@/lib/locales"
+import { toast, toastApiError } from "@/lib/toast"
 
 const copy = t.auth
 
 function VerifyForm() {
   const { token, setToken, isLoading, error, success, onSubmit } = useVerifyForm()
+  const [resendId, setResendId] = useState("")
+  const [resending, setResending] = useState(false)
+  const [resentToken, setResentToken] = useState<string | null>(null)
+  const showDevToken = process.env.NODE_ENV !== "production" && !!resentToken
+
+  const onResend = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const id = resendId.trim()
+    if (!id) {
+      toast({ variant: "destructive", title: "Masukkan username atau email" })
+      return
+    }
+    setResending(true)
+    setResentToken(null)
+    try {
+      const res = await authApi.resendVerification({ identifier: id })
+      setResentToken(res.verification_token)
+      if (process.env.NODE_ENV !== "production") {
+        setToken(res.verification_token)
+      }
+      toast({
+        variant: "success",
+        title: "Token verifikasi dikirim ulang",
+        description: `Kanal: ${res.channel}`,
+      })
+    } catch (err) {
+      toastApiError(err, "Gagal mengirim ulang token")
+    } finally {
+      setResending(false)
+    }
+  }
 
   return (
     <AuthShell
@@ -22,7 +56,7 @@ function VerifyForm() {
       description={copy.verify.description}
       footer={
         <p className="text-sm text-muted-foreground">
-          {copy.verify.alreadyActive}{' '}
+          {copy.verify.alreadyActive}{" "}
           <Link href="/login" className="font-medium text-primary hover:underline">
             {copy.common.toLoginAccount}
           </Link>
@@ -60,6 +94,37 @@ function VerifyForm() {
           </Button>
         ) : null}
       </form>
+
+      {!success ? (
+        <div className="mt-6 space-y-4">
+          <Separator />
+          <form onSubmit={onResend} className="space-y-3" noValidate>
+            <p className="text-xs font-medium text-muted-foreground">
+              Token kedaluwarsa atau belum diterima? Kirim ulang token verifikasi:
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                type="text"
+                value={resendId}
+                onChange={(e) => setResendId(e.target.value)}
+                placeholder="Username atau email akun"
+                className="h-9 flex-1"
+                aria-label="Username atau email untuk kirim ulang token"
+              />
+              <Button type="submit" variant="outline" size="sm" disabled={resending} className="sm:self-auto">
+                {resending ? "Mengirim..." : "Kirim ulang"}
+              </Button>
+            </div>
+            {showDevToken ? (
+              <p className="text-xs text-muted-foreground">
+                Token baru (dev): <code className="font-mono text-foreground">{resentToken}</code>
+              </p>
+            ) : resentToken ? (
+              <p className="text-xs text-muted-foreground">Token baru telah dikirim. Periksa kanal verifikasi Anda.</p>
+            ) : null}
+          </form>
+        </div>
+      ) : null}
     </AuthShell>
   )
 }

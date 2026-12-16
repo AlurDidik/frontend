@@ -1,13 +1,13 @@
-'use client'
+"use client"
 
-import Link from 'next/link'
-import { AuthFeedback } from '@/components/auth/auth-feedback'
-import { AuthShell } from '@/components/auth/auth-shell'
-import { Field } from '@/components/auth/field'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { useForgotPasswordForm } from '@/hooks/use-forgot-password-form'
-import { t } from '@/lib/locales'
+import Link from "next/link"
+import { AuthFeedback } from "@/components/auth/auth-feedback"
+import { AuthShell } from "@/components/auth/auth-shell"
+import { Field } from "@/components/auth/field"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { useForgotPasswordForm } from "@/hooks/use-forgot-password-form"
+import { t } from "@/lib/locales"
 
 const copy = t.auth
 
@@ -30,15 +30,16 @@ export default function ForgotPasswordPage() {
     onConfirm,
     backToRequest,
   } = useForgotPasswordForm()
+  const showDevToken = process.env.NODE_ENV !== "production" && !!issuedToken
 
   return (
     <AuthShell
       eyebrow={copy.forgotPassword.eyebrow}
-      title={step === 'request' ? copy.forgotPassword.requestTitle : copy.forgotPassword.confirmTitle}
-      description={step === 'request' ? copy.forgotPassword.requestDescription : copy.forgotPassword.confirmDescription}
+      title={step === "request" ? copy.forgotPassword.requestTitle : copy.forgotPassword.confirmTitle}
+      description={step === "request" ? copy.forgotPassword.requestDescription : copy.forgotPassword.confirmDescription}
       footer={
         <p className="text-sm text-muted-foreground">
-          {copy.forgotPassword.rememberPassword}{' '}
+          {copy.forgotPassword.rememberPassword}{" "}
           <Link href="/login" className="font-medium text-primary hover:underline">
             {copy.common.backToLogin}
           </Link>
@@ -54,7 +55,7 @@ export default function ForgotPasswordPage() {
             <Link href="/login">{copy.common.toLogin}</Link>
           </Button>
         </div>
-      ) : step === 'request' ? (
+      ) : step === "request" ? (
         <form onSubmit={onRequest} className="space-y-5" noValidate>
           {error ? <AuthFeedback variant="error">{error}</AuthFeedback> : null}
 
@@ -68,7 +69,7 @@ export default function ForgotPasswordPage() {
               autoComplete="username"
               placeholder={copy.common.emailOrUsernamePlaceholder}
               aria-invalid={!!fieldErrors.identifier}
-              aria-describedby={fieldErrors.identifier ? 'identifier-error' : undefined}
+              aria-describedby={fieldErrors.identifier ? "identifier-error" : undefined}
               className="h-10"
             />
           </Field>
@@ -94,7 +95,7 @@ export default function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onConfirm} className="space-y-5" noValidate>
           {error ? <AuthFeedback variant="error">{error}</AuthFeedback> : null}
-          {issuedToken ? (
+          {showDevToken ? (
             <AuthFeedback variant="info" title={copy.forgotPassword.tokenIssuedTitle}>
               <p>{copy.forgotPassword.tokenIssuedMessage}</p>
               <code className="mt-2 block break-all rounded-lg border border-border/80 bg-background px-3 py-2 text-xs text-foreground">
@@ -102,7 +103,12 @@ export default function ForgotPasswordPage() {
               </code>
               {expiresAt ? <p className="mt-2 text-xs text-muted-foreground">{copy.forgotPassword.tokenExpires(expiresAt)}</p> : null}
             </AuthFeedback>
-          ) : null}
+          ) : (
+            <AuthFeedback variant="info" title="Token reset dikirim">
+              <p>Jika akun ditemukan, token reset dikirim melalui kanal yang dipilih. Masukkan token tersebut di bawah ini.</p>
+              {expiresAt ? <p className="mt-2 text-xs text-muted-foreground">{copy.forgotPassword.tokenExpires(expiresAt)}</p> : null}
+            </AuthFeedback>
+          )}
 
           <Field label={copy.forgotPassword.resetTokenLabel} htmlFor="token" error={fieldErrors.token}>
             <Input
@@ -114,7 +120,8 @@ export default function ForgotPasswordPage() {
               placeholder={copy.forgotPassword.resetTokenPlaceholder}
               className="h-10 font-mono text-[13px]"
               aria-invalid={!!fieldErrors.token}
-              aria-describedby={fieldErrors.token ? 'token-error' : undefined}
+              aria-describedby={fieldErrors.token ? "token-error" : undefined}
+              autoComplete="one-time-code"
             />
           </Field>
 
@@ -132,7 +139,7 @@ export default function ForgotPasswordPage() {
               placeholder={copy.common.newPasswordPlaceholder}
               className="h-10"
               aria-invalid={!!fieldErrors.new_password}
-              aria-describedby={fieldErrors.new_password ? 'newPassword-error' : 'newPassword-hint'}
+              aria-describedby={fieldErrors.new_password ? "newPassword-error" : "newPassword-hint"}
             />
           </Field>
 
@@ -145,7 +152,7 @@ export default function ForgotPasswordPage() {
               placeholder={copy.common.confirmNewPasswordPlaceholder}
               className="h-10"
               aria-invalid={!!fieldErrors.confirmPassword}
-              aria-describedby={fieldErrors.confirmPassword ? 'confirmPassword-error' : undefined}
+              aria-describedby={fieldErrors.confirmPassword ? "confirmPassword-error" : undefined}
             />
           </Field>
 

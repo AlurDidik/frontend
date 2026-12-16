@@ -32,7 +32,7 @@ export function useLoginForm() {
       const result = await authApi.login({
         identifier,
         password,
-        ip_address: '0.0.0.0',
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
       })
 
       const sessionPayload = {

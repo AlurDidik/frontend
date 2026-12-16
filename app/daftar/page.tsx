@@ -1,26 +1,19 @@
-'use client'
+"use client"
 
-import Link from 'next/link'
-import { AuthFeedback } from '@/components/auth/auth-feedback'
-import { AuthShell } from '@/components/auth/auth-shell'
-import { Field } from '@/components/auth/field'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { useRegisterForm } from '@/hooks/use-register-form'
-import { t } from '@/lib/locales'
+import Link from "next/link"
+import { AuthFeedback } from "@/components/auth/auth-feedback"
+import { AuthShell } from "@/components/auth/auth-shell"
+import { Field } from "@/components/auth/field"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { useRegisterForm } from "@/hooks/use-register-form"
+import { t } from "@/lib/locales"
 
 const copy = t.auth
-const ROLE_OPTIONS = [
-  { value: 'APPLICANT', label: copy.register.roles.APPLICANT },
-  { value: 'STUDENT', label: copy.register.roles.STUDENT },
-  { value: 'TEACHER', label: copy.register.roles.TEACHER },
-  { value: 'HOMEROOM_TEACHER', label: copy.register.roles.HOMEROOM_TEACHER },
-  { value: 'OPERATOR', label: copy.register.roles.OPERATOR },
-  { value: 'ADMIN', label: copy.register.roles.ADMIN },
-] as const
 
 export default function RegisterPage() {
   const { isLoading, formErrors, error, result, onSubmit } = useRegisterForm()
+  const showDevToken = process.env.NODE_ENV !== "production" && !!result?.verification_token
 
   if (result) {
     return (
@@ -30,7 +23,7 @@ export default function RegisterPage() {
         description={copy.register.successDescription}
         footer={
           <p className="text-sm text-muted-foreground">
-            {copy.register.alreadyVerified}{' '}
+            {copy.register.alreadyVerified}{" "}
             <Link href="/login" className="font-medium text-primary hover:underline">
               {copy.common.toLoginAccount}
             </Link>
@@ -42,17 +35,32 @@ export default function RegisterPage() {
             {copy.register.successMessage(result.username, result.role_code)}
           </AuthFeedback>
 
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <p className="text-sm font-medium text-foreground">{copy.register.tokenTitle}</p>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{copy.register.tokenDescription}</p>
-            <code className="mt-3 block break-all rounded-lg border border-border/80 bg-background px-3 py-2 text-xs text-foreground">
-              {result.verification_token}
-            </code>
-          </div>
+          {showDevToken ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-medium text-amber-950">{copy.register.tokenTitle}</p>
+              <p className="mt-1 text-sm leading-6 text-amber-900">{copy.register.tokenDescription}</p>
+              <code className="mt-3 block break-all rounded-lg border border-amber-200 bg-background px-3 py-2 text-xs text-foreground">
+                {result.verification_token}
+              </code>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border bg-muted/30 p-4">
+              <p className="text-sm font-medium text-foreground">Langkah verifikasi</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Gunakan token verifikasi yang dikirimkan melalui kanal yang tersedia untuk mengaktifkan akun Anda.
+              </p>
+            </div>
+          )}
 
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button asChild className="flex-1" size="lg">
-              <Link href={`/verifikasi?token=${encodeURIComponent(result.verification_token)}`}>
+              <Link
+                href={
+                  showDevToken
+                    ? `/verifikasi?token=${encodeURIComponent(result.verification_token)}`
+                    : "/verifikasi"
+                }
+              >
                 {copy.register.continueVerify}
               </Link>
             </Button>
@@ -72,7 +80,7 @@ export default function RegisterPage() {
       description={copy.register.description}
       footer={
         <p className="text-sm text-muted-foreground">
-          {copy.register.hasAccount}{' '}
+          {copy.register.hasAccount}{" "}
           <Link href="/login" className="font-medium text-primary hover:underline">
             {copy.register.loginLink}
           </Link>
@@ -90,40 +98,23 @@ export default function RegisterPage() {
             autoComplete="name"
             placeholder={copy.register.fullNamePlaceholder}
             aria-invalid={!!formErrors.full_name}
-            aria-describedby={formErrors.full_name ? 'fullName-error' : undefined}
+            aria-describedby={formErrors.full_name ? "fullName-error" : undefined}
             className="h-10"
           />
         </Field>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label={copy.register.username} htmlFor="username" error={formErrors.username}>
-            <Input
-              id="username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              placeholder={copy.register.usernamePlaceholder}
-              aria-invalid={!!formErrors.username}
-              aria-describedby={formErrors.username ? 'username-error' : undefined}
-              className="h-10"
-            />
-          </Field>
-
-          <Field label={copy.register.role} htmlFor="roleCode" hint={copy.register.roleHint}>
-            <select
-              id="roleCode"
-              name="roleCode"
-              defaultValue="APPLICANT"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {ROLE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+        <Field label={copy.register.username} htmlFor="username" error={formErrors.username}>
+          <Input
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            placeholder={copy.register.usernamePlaceholder}
+            aria-invalid={!!formErrors.username}
+            aria-describedby={formErrors.username ? "username-error" : undefined}
+            className="h-10"
+          />
+        </Field>
 
         <Field label={copy.register.email} htmlFor="email" error={formErrors.email} optional>
           <Input
@@ -133,7 +124,7 @@ export default function RegisterPage() {
             autoComplete="email"
             placeholder={copy.register.emailPlaceholder}
             aria-invalid={!!formErrors.email}
-            aria-describedby={formErrors.email ? 'email-error' : undefined}
+            aria-describedby={formErrors.email ? "email-error" : undefined}
             className="h-10"
           />
         </Field>
@@ -162,10 +153,15 @@ export default function RegisterPage() {
             autoComplete="new-password"
             placeholder={copy.register.passwordPlaceholder}
             aria-invalid={!!formErrors.password}
-            aria-describedby={formErrors.password ? 'password-error' : 'password-hint'}
+            aria-describedby={formErrors.password ? "password-error" : "password-hint"}
             className="h-10"
           />
         </Field>
+
+        <p className="text-xs leading-5 text-muted-foreground">
+          Akun pendaftar dibuat dengan peran awal <span className="font-medium text-foreground">Pendaftar PPDB</span>.
+          Peran lain ditetapkan oleh admin sekolah.
+        </p>
 
         <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
           {isLoading ? copy.register.submitting : copy.register.submit}

@@ -27,7 +27,10 @@ export function useVerifyForm() {
 
     setIsLoading(true)
     try {
-      const res = await authApi.verify({ token: trimmed, ip_address: '0.0.0.0' })
+      const res = await authApi.verify({
+        token: trimmed,
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      })
       setSuccess(res.message || t.auth.verify.successMessage)
     } catch (err) {
       setError(getErrorMessage(err))

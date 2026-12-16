@@ -1,14 +1,6 @@
-export type ToastVariant = 'default' | 'success' | 'destructive' | 'warning'
+import type { ToastInput, ToastItem, ToastVariant } from '@/types/toast'
 
-export type ToastItem = {
-  id: string
-  title?: string
-  description?: string
-  variant?: ToastVariant
-  duration?: number
-}
-
-export type ToastInput = Omit<ToastItem, 'id'>
+export type { ToastInput, ToastItem, ToastVariant }
 
 type Listener = (toasts: ToastItem[]) => void
 

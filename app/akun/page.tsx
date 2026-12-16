@@ -1,78 +1,48 @@
-'use client'
+"use client"
 
-import Link from 'next/link'
-import { AuthFeedback } from '@/components/auth/auth-feedback'
-import { Field } from '@/components/auth/field'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { useChangePasswordForm } from '@/hooks/use-change-password-form'
-import { useLogout } from '@/hooks/use-logout'
-import { usePermissions } from '@/hooks/use-permissions'
-import { useSessionGuard } from '@/hooks/use-session-guard'
-import { t } from '@/lib/locales'
+import { SessionsCard } from "@/components/account/sessions-card"
+import { AuthFeedback } from "@/components/auth/auth-feedback"
+import { Field } from "@/components/auth/field"
+import { AppShell } from "@/components/layout/app-shell"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { useChangePasswordForm } from "@/hooks/use-change-password-form"
+import { usePermissions } from "@/hooks/use-permissions"
+import { useSessionGuard } from "@/hooks/use-session-guard"
+import { t } from "@/lib/locales"
 
 const copy = t.auth
 
 export default function AccountPage() {
   const { session, isChecking } = useSessionGuard()
-  const { logout, isLoggingOut } = useLogout(session?.userId)
   const { permissions, error: permError, isLoading: loadingPerms, load: loadPermissions } = usePermissions(session?.userId)
   const { isSaving, error: pwError, fieldErrors: pwFieldErrors, success: pwSuccess, onSubmit: onChangePassword } =
     useChangePasswordForm(session?.userId)
 
   if (isChecking || !session) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Card className="w-full max-w-sm text-center border-border/80">
-          <CardHeader>
-            <CardTitle>{copy.account.loading}</CardTitle>
-            <CardDescription>{copy.brand.name}</CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <AppShell title={copy.account.settings} description={copy.account.description}>
+        <div className="px-4 lg:px-6">
+          <Card className="max-w-sm border-border/80">
+            <CardHeader>
+              <CardTitle>{copy.account.loading}</CardTitle>
+              <CardDescription>{copy.brand.name}</CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+      </AppShell>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_oklch(0.97_0.02_262.881),_var(--background)_45%)]">
-      <header className="border-b border-border/70 bg-card/80 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link href="/dashboard" className="inline-flex items-center gap-3">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
-                AD
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-foreground">{copy.brand.name}</p>
-                <p className="text-xs text-muted-foreground">{copy.account.settings}</p>
-              </div>
-            </Link>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/admin/roles">Kelola Role</Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/dashboard">{copy.common.toDashboard}</Link>
-            </Button>
-            <Button variant="outline" size="sm" onClick={logout} disabled={isLoggingOut}>
-              {isLoggingOut ? copy.common.loggingOut : copy.common.logout}
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mb-8">
+    <AppShell title={copy.account.settings} description={copy.account.description}>
+      <div className="flex flex-col gap-6 px-4 lg:px-6">
+        <div className="space-y-1">
           <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">{copy.account.eyebrow}</p>
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            {copy.account.title}
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {copy.account.description}
-          </p>
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">{copy.account.title}</h2>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">{copy.account.description}</p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
@@ -85,9 +55,9 @@ export default function AccountPage() {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-[110px_1fr] gap-2 text-sm">
                   <span className="text-muted-foreground">{copy.account.name}</span>
-                  <span className="font-medium text-foreground">{session.fullName || '—'}</span>
+                  <span className="font-medium text-foreground">{session.fullName || "—"}</span>
                   <span className="text-muted-foreground">{copy.account.username}</span>
-                  <span className="text-foreground">{session.username || '—'}</span>
+                  <span className="text-foreground">{session.username || "—"}</span>
                   <span className="text-muted-foreground">{copy.account.userId}</span>
                   <span className="font-mono text-[13px] text-foreground">{session.userId}</span>
                 </div>
@@ -116,7 +86,11 @@ export default function AccountPage() {
                     <CardDescription>{copy.account.permissionsDescription}</CardDescription>
                   </div>
                   <Button variant="outline" size="sm" onClick={loadPermissions} disabled={loadingPerms}>
-                    {loadingPerms ? copy.account.loadingPermissions : permissions ? copy.account.reloadPermissions : copy.account.loadPermissions}
+                    {loadingPerms
+                      ? copy.account.loadingPermissions
+                      : permissions
+                        ? copy.account.reloadPermissions
+                        : copy.account.loadPermissions}
                   </Button>
                 </div>
               </CardHeader>
@@ -126,7 +100,10 @@ export default function AccountPage() {
                   permissions.length > 0 ? (
                     <ul className="grid gap-2 sm:grid-cols-2">
                       {permissions.map((p) => (
-                        <li key={p} className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-sm text-foreground">
+                        <li
+                          key={p}
+                          className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-sm text-foreground"
+                        >
                           {p}
                         </li>
                       ))}
@@ -135,9 +112,7 @@ export default function AccountPage() {
                     <p className="text-sm text-muted-foreground">{copy.account.noPermissions}</p>
                   )
                 ) : !permError ? (
-                  <p className="text-sm text-muted-foreground">
-                    {copy.account.permissionsPrompt}
-                  </p>
+                  <p className="text-sm text-muted-foreground">{copy.account.permissionsPrompt}</p>
                 ) : null}
               </CardContent>
             </Card>
@@ -161,7 +136,7 @@ export default function AccountPage() {
                     autoComplete="current-password"
                     className="h-10"
                     aria-invalid={!!pwFieldErrors.current_password}
-                    aria-describedby={pwFieldErrors.current_password ? 'currentPassword-error' : undefined}
+                    aria-describedby={pwFieldErrors.current_password ? "currentPassword-error" : undefined}
                   />
                 </Field>
 
@@ -178,7 +153,7 @@ export default function AccountPage() {
                     autoComplete="new-password"
                     className="h-10"
                     aria-invalid={!!pwFieldErrors.new_password}
-                    aria-describedby={pwFieldErrors.new_password ? 'newPassword-error' : 'newPassword-hint'}
+                    aria-describedby={pwFieldErrors.new_password ? "newPassword-error" : "newPassword-hint"}
                   />
                 </Field>
 
@@ -190,7 +165,7 @@ export default function AccountPage() {
                     autoComplete="new-password"
                     className="h-10"
                     aria-invalid={!!pwFieldErrors.confirmPassword}
-                    aria-describedby={pwFieldErrors.confirmPassword ? 'confirmPassword-error' : undefined}
+                    aria-describedby={pwFieldErrors.confirmPassword ? "confirmPassword-error" : undefined}
                   />
                 </Field>
 
@@ -202,8 +177,10 @@ export default function AccountPage() {
               </form>
             </CardContent>
           </Card>
+
+          <SessionsCard />
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   )
 }

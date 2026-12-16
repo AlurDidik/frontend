@@ -1,28 +1,8 @@
+import type { DecodedJwt, Session, SessionPayload } from '@/types/session'
+
+export type { DecodedJwt, Session, SessionPayload }
+
 export const SESSION_COOKIE_NAME = 'alurdidik_session'
-
-export type Session = {
-  accessToken: string
-  refreshToken: string
-  sessionToken: string
-  userId: number
-  username: string
-  fullName: string
-  roleCodes: string[]
-}
-
-export type SessionPayload = {
-  access_token: string
-  refresh_token: string
-  token_type?: string
-  expires_in?: number
-}
-
-type DecodedJwt = {
-  userId: number
-  username: string
-  fullName: string
-  roleCodes: string[]
-}
 
 const KEYS = {
   accessToken: 'access_token',
