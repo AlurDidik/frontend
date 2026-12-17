@@ -14,20 +14,26 @@ import type {
   AuditLogItem,
   LoginRequest,
   LoginResponse,
+  LogoutRequest,
   MenuItem,
   MeResponse,
+  PasswordResetConfirmBody,
+  PasswordResetRequestBody,
   PasswordResetTokenResponse,
   PermissionItem,
+  RefreshSessionRequest,
   RegisterRequest,
   RegisterResponse,
   ResendVerificationRequest,
   ResendVerificationResponse,
   RoleItem,
+  UpdateMenuRequest,
   UpdateUserStatusRequest,
   UpsertMenuRequest,
   UserMenusResponse,
   UserPermissionsResponse,
   UserSessionItem,
+  VerifyAccountRequest,
 } from '@/types/auth'
 
 export type {
@@ -48,6 +54,7 @@ export type {
   ResendVerificationRequest,
   ResendVerificationResponse,
   RoleItem,
+  UpdateMenuRequest,
   UpdateUserStatusRequest,
   UpsertMenuRequest,
   UserMenusResponse,
@@ -89,7 +96,7 @@ async function tryRefreshSession(): Promise<LoginResponse | null> {
           body: JSON.stringify({
             refresh_token: session.refreshToken,
             user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
-          }),
+          } satisfies RefreshSessionRequest),
         })
         if (!res.ok) return null
         const refreshed = (await res.json()) as LoginResponse
@@ -126,14 +133,30 @@ async function request<T>(
       ? { Authorization: `Bearer ${session.accessToken}` }
       : {}
 
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders,
-      ...(init.headers || {}),
-    },
-  })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15000)
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      signal: init.signal ?? controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+        ...(init.headers || {}),
+      },
+    })
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new AuthApiError(0, { code: 'timeout', message: 'Permintaan ke server melebihi batas waktu. Coba lagi.' })
+    }
+    throw new AuthApiError(0, {
+      code: 'network_error',
+      message: err instanceof Error ? err.message : 'Tidak dapat terhubung ke server.',
+    })
+  } finally {
+    clearTimeout(timeout)
+  }
 
   if (
     res.status === 401 &&
@@ -178,39 +201,29 @@ export const authApi = {
   register: (body: RegisterRequest) =>
     request<RegisterResponse>('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(body) }),
 
-  verify: (body: { token: string; ip_address?: string | null; user_agent?: string | null }) =>
+  verify: (body: VerifyAccountRequest) =>
     request<MessageResponse>('/api/v1/auth/verify', { method: 'POST', body: JSON.stringify(body) }),
 
-  requestPasswordReset: (body: {
-    identifier: string
-    channel: string
-    ip_address?: string | null
-    user_agent?: string | null
-  }) =>
+  requestPasswordReset: (body: PasswordResetRequestBody) =>
     request<PasswordResetTokenResponse>('/api/v1/auth/password-reset/request', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
 
-  confirmPasswordReset: (body: {
-    token: string
-    new_password: string
-    ip_address?: string | null
-    user_agent?: string | null
-  }) =>
+  confirmPasswordReset: (body: PasswordResetConfirmBody) =>
     request<MessageResponse>('/api/v1/auth/password-reset/confirm', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
 
-  changePassword: (body: { user_id: number; current_password: string; new_password: string }) =>
+  changePassword: (body: { user_id?: number | null; current_password: string; new_password: string }) =>
     request<MessageResponse>('/api/v1/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
 
-  refresh: (body: { refresh_token: string; ip_address?: string | null; user_agent?: string | null }) =>
+  refresh: (body: RefreshSessionRequest) =>
     request<LoginResponse>('/api/v1/auth/refresh', { method: 'POST', body: JSON.stringify(body) }),
 
-  logout: (body: { user_id: number }) =>
-    request<MessageResponse>('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify(body) }),
+  logout: (body?: LogoutRequest) =>
+    request<MessageResponse>('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify(body ?? {}) }),
 
   permissions: (userId: number) =>
     request<UserPermissionsResponse>(`/api/v1/auth/users/${userId}/permissions`, { method: 'GET' }),
@@ -233,10 +246,29 @@ export const authApi = {
       method: 'DELETE',
     }),
 
+  // Current user's accessible menus (tree)
   menus: () => request<UserMenusResponse>('/api/v1/auth/menus', { method: 'GET' }),
+
+  // Admin menu management
+  listMenus: (params?: { tree?: boolean }) => {
+    const qs = new URLSearchParams()
+    if (params?.tree !== undefined) qs.set('tree', String(params.tree))
+    const query = qs.toString()
+    return request<MenuItem[]>(`/api/v1/auth/menus/all${query ? `?${query}` : ''}`, { method: 'GET' })
+  },
+
+  menuTree: () => request<MenuItem[]>('/api/v1/auth/menus/tree', { method: 'GET' }),
+
+  getMenu: (id: number) => request<MenuItem>(`/api/v1/auth/menus/${id}`, { method: 'GET' }),
 
   upsertMenu: (body: UpsertMenuRequest) =>
     request<MenuItem>('/api/v1/auth/menus', { method: 'POST', body: JSON.stringify(body) }),
+
+  updateMenu: (id: number, body: UpdateMenuRequest) =>
+    request<MenuItem>(`/api/v1/auth/menus/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  deleteMenu: (id: number) =>
+    request<MessageResponse>(`/api/v1/auth/menus/${id}`, { method: 'DELETE' }),
 
   assignRoleMenus: (body: AssignRoleMenusRequest) =>
     request<MessageResponse>('/api/v1/auth/roles/menus', {

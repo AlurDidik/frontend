@@ -67,6 +67,8 @@ export default function AdminIamPage() {
   const [menuLabel, setMenuLabel] = useState('')
   const [menuPath, setMenuPath] = useState('')
   const [menuGroup, setMenuGroup] = useState('Umum')
+  const [menuParentId, setMenuParentId] = useState('')
+  const [editingMenuId, setEditingMenuId] = useState<number | null>(null)
   const [roleMenuTarget, setRoleMenuTarget] = useState('OPERATOR')
   const [roleMenuCodes, setRoleMenuCodes] = useState('dashboard,account')
 
@@ -88,8 +90,8 @@ export default function AdminIamPage() {
 
   const loadMenus = useCallback(async () => {
     try {
-      const res = await authApi.menus()
-      setMenus(res.menus)
+      const res = await authApi.listMenus({ tree: true })
+      setMenus(res)
       invalidateMenusCache()
     } catch (err) {
       toastApiError(err, 'Gagal memuat menu')
@@ -115,7 +117,7 @@ export default function AdminIamPage() {
       authApi.users(),
       authApi.roles(),
       authApi.permissionsCatalog(),
-      authApi.menus(),
+      authApi.listMenus({ tree: true }),
       authApi.auditLogs({ limit: 50 }),
     ])
       .then(([u, r, p, m, a]) => {
@@ -124,7 +126,7 @@ export default function AdminIamPage() {
         setRoles(r)
         setPermissions(p)
         if (r.length > 0) setSelectedRoleId((prev) => prev || String(r[0].id))
-        setMenus(m.menus)
+        setMenus(m)
         setAuditLogs(a)
       })
       .catch((err) => {
@@ -213,26 +215,70 @@ export default function AdminIamPage() {
     }
   }
 
+  const resetMenuForm = () => {
+    setEditingMenuId(null)
+    setMenuCode('')
+    setMenuLabel('')
+    setMenuPath('')
+    setMenuGroup('Umum')
+    setMenuParentId('')
+  }
+
   const onUpsertMenu = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!menuCode.trim() || !menuLabel.trim() || !menuPath.trim()) {
-      toast({ variant: 'destructive', title: 'Code, label, dan path menu wajib diisi' })
+    if (!menuLabel.trim() || !menuPath.trim() || (!editingMenuId && !menuCode.trim())) {
+      toast({ variant: 'destructive', title: 'Code (baru), label, dan path menu wajib diisi' })
+      return
+    }
+    const parentId = menuParentId.trim() ? Number(menuParentId) : null
+    if (menuParentId.trim() && (!Number.isInteger(parentId) || (parentId as number) <= 0)) {
+      toast({ variant: 'destructive', title: 'Parent ID harus angka positif' })
       return
     }
     try {
-      await authApi.upsertMenu({
-        code: menuCode.trim(),
-        label: menuLabel.trim(),
-        path: menuPath.trim(),
-        group: menuGroup.trim() || 'Umum',
-      })
-      toast({ variant: 'success', title: `Menu ${menuCode.trim()} disimpan` })
-      setMenuCode('')
-      setMenuLabel('')
-      setMenuPath('')
+      if (editingMenuId) {
+        await authApi.updateMenu(editingMenuId, {
+          label: menuLabel.trim(),
+          path: menuPath.trim(),
+          group: menuGroup.trim() || 'Umum',
+          parent_id: parentId,
+          clear_parent: parentId === null,
+        })
+        toast({ variant: 'success', title: `Menu #${editingMenuId} diperbarui` })
+      } else {
+        await authApi.upsertMenu({
+          code: menuCode.trim(),
+          label: menuLabel.trim(),
+          path: menuPath.trim(),
+          group: menuGroup.trim() || 'Umum',
+          parent_id: parentId,
+        })
+        toast({ variant: 'success', title: `Menu ${menuCode.trim()} disimpan` })
+      }
+      resetMenuForm()
       await loadMenus()
     } catch (err) {
       toastApiError(err, 'Gagal menyimpan menu')
+    }
+  }
+
+  const onEditMenu = (m: MenuItem) => {
+    setEditingMenuId(m.id)
+    setMenuCode(m.code)
+    setMenuLabel(m.label)
+    setMenuPath(m.path)
+    setMenuGroup(m.group || 'Umum')
+    setMenuParentId(m.parent_id ? String(m.parent_id) : '')
+  }
+
+  const onDeleteMenu = async (m: MenuItem) => {
+    try {
+      await authApi.deleteMenu(m.id)
+      toast({ variant: 'success', title: `Menu ${m.code} dihapus` })
+      if (editingMenuId === m.id) resetMenuForm()
+      await loadMenus()
+    } catch (err) {
+      toastApiError(err, 'Gagal menghapus menu')
     }
   }
 
@@ -432,15 +478,15 @@ export default function AdminIamPage() {
           <TabsContent value="menus" className="grid gap-6 lg:grid-cols-2">
             <Card className="border-border/80 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">Tambah / Ubah Menu</CardTitle>
+                <CardTitle className="text-lg">{editingMenuId ? `Ubah Menu #${editingMenuId}` : 'Tambah / Ubah Menu'}</CardTitle>
                 <CardDescription>
-                  <code>POST /api/v1/auth/menus</code> (Admin only)
+                  <code>{editingMenuId ? 'PATCH /api/v1/auth/menus/{id}' : 'POST /api/v1/auth/menus'}</code> (Admin only)
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={onUpsertMenu} className="space-y-3">
                   <Field label="Code" htmlFor="menuCode">
-                    <Input id="menuCode" value={menuCode} onChange={(e) => setMenuCode(e.target.value)} placeholder="ppdb" />
+                    <Input id="menuCode" value={menuCode} onChange={(e) => setMenuCode(e.target.value)} placeholder="ppdb" disabled={!!editingMenuId} />
                   </Field>
                   <Field label="Label" htmlFor="menuLabel">
                     <Input id="menuLabel" value={menuLabel} onChange={(e) => setMenuLabel(e.target.value)} placeholder="Penerimaan Siswa" />
@@ -451,14 +497,20 @@ export default function AdminIamPage() {
                   <Field label="Group" htmlFor="menuGroup">
                     <Input id="menuGroup" value={menuGroup} onChange={(e) => setMenuGroup(e.target.value)} placeholder="Akademik" />
                   </Field>
-                  <Button type="submit" className="w-full">Simpan Menu</Button>
+                  <Field label="Parent ID (opsional)" htmlFor="menuParentId">
+                    <Input id="menuParentId" type="number" min={1} value={menuParentId} onChange={(e) => setMenuParentId(e.target.value)} placeholder="Kosongkan untuk menu root" />
+                  </Field>
+                  <div className="flex gap-2">
+                    <Button type="submit" className="flex-1">{editingMenuId ? 'Perbarui Menu' : 'Simpan Menu'}</Button>
+                    {editingMenuId ? <Button type="button" variant="ghost" onClick={resetMenuForm}>Batal</Button> : null}
+                  </div>
                 </form>
               </CardContent>
             </Card>
 
             <Card className="border-border/80 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">Menu per Role ({menus.length} aktif)</CardTitle>
+                <CardTitle className="text-lg">Menu per Role ({menus.length} root)</CardTitle>
                 <CardDescription>
                   <code>POST /api/v1/auth/roles/menus</code>
                 </CardDescription>
@@ -490,12 +542,20 @@ export default function AdminIamPage() {
                     Simpan Menu Role
                   </Button>
                 </form>
-                <div className="flex flex-wrap gap-1.5 pt-2">
+                <div className="space-y-2 pt-2">
                   {menus.map((m) => (
-                    <Badge key={m.code} variant="secondary">
-                      {m.code} ({m.path})
-                    </Badge>
+                    <div key={m.id} className="flex items-center justify-between gap-2 rounded-md border border-border/70 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">{m.label} <span className="text-muted-foreground font-normal">({m.code})</span></p>
+                        <p className="text-xs text-muted-foreground truncate">{m.path}{m.children?.length ? ` · ${m.children.length} submenu` : ''}</p>
+                      </div>
+                      <div className="flex gap-1 shrink-0">
+                        <Button size="sm" variant="outline" onClick={() => onEditMenu(m)}>Edit</Button>
+                        <Button size="sm" variant="destructive" onClick={() => onDeleteMenu(m)}>Hapus</Button>
+                      </div>
+                    </div>
                   ))}
+                  {menus.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada menu.</p> : null}
                 </div>
               </CardContent>
             </Card>

@@ -2,10 +2,13 @@
 
 import * as React from 'react'
 import { authApi, getErrorMessage, type MenuItem } from '@/lib/auth-api'
+import { clearMenus, loadMenus, saveMenus } from '@/lib/session'
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 
-let cachedMenus: MenuItem[] | null = null
+// Hydrate from the session-scoped localStorage cache written at login.
+// This prevents additional /auth/menus hits after hard navigation / page reloads.
+let cachedMenus: MenuItem[] | null = typeof window !== 'undefined' ? loadMenus() : null
 let inFlight: Promise<MenuItem[]> | null = null
 const listeners = new Set<() => void>()
 
@@ -20,6 +23,7 @@ async function fetchMenus(force = false): Promise<MenuItem[]> {
       .menus()
       .then((res) => {
         cachedMenus = res.menus ?? []
+        saveMenus(cachedMenus)
         notify()
         return cachedMenus
       })
@@ -32,12 +36,26 @@ async function fetchMenus(force = false): Promise<MenuItem[]> {
 
 export function invalidateMenusCache() {
   cachedMenus = null
+  clearMenus()
   notify()
 }
 
 export function setMenusCache(menus: MenuItem[]) {
   cachedMenus = menus
+  saveMenus(menus)
   notify()
+}
+
+export function flattenMenuItems(items: MenuItem[]): MenuItem[] {
+  const out: MenuItem[] = []
+  const walk = (nodes: MenuItem[]) => {
+    for (const node of nodes) {
+      out.push(node)
+      if (node.children?.length) walk(node.children)
+    }
+  }
+  walk(items)
+  return out
 }
 
 export function useMenus(options?: { enabled?: boolean }) {
@@ -90,6 +108,7 @@ export function useMenus(options?: { enabled?: boolean }) {
 
   return {
     menus,
+    flatMenus: flattenMenuItems(menus),
     status,
     error,
     isLoading: status === 'loading' || (status === 'idle' && enabled),

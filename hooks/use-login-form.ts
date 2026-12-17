@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authApi, getErrorMessage, getFieldErrors } from '@/lib/auth-api'
+import { invalidateMenusCache, setMenusCache } from '@/hooks/use-menus'
 import { t } from '@/lib/locales'
 import { saveSession, syncSessionCookie } from '@/lib/session'
-import { toastApiError } from '@/lib/toast'
+import { toast, toastApiError } from '@/lib/toast'
 
 export function useLoginForm() {
   const router = useRouter()
@@ -42,13 +43,37 @@ export function useLoginForm() {
         expires_in: result.expires_in,
       }
       saveSession(sessionPayload)
-      await syncSessionCookie(sessionPayload)
+      try {
+        await syncSessionCookie(sessionPayload)
+      } catch (cookieErr) {
+        // Session is already saved client-side; don't block login on cookie sync.
+        console.error('Session cookie sync failed', cookieErr)
+      }
 
-      router.push('/dashboard')
+      // Fetch the user's menu exactly once here and persist it to the session-scoped
+      // localStorage cache. Sidebar/dashboard/catch-all pages then read the cache
+      // instead of hitting /auth/menus again after the hard navigation below.
+      try {
+        const menusRes = await authApi.menus()
+        setMenusCache(menusRes.menus ?? [])
+      } catch (menuErr) {
+        // Don't block login: drop any stale cache so the next page can retry once.
+        invalidateMenusCache()
+        console.error('Failed to prefetch menus after login', menuErr)
+      }
+
+      toast({ variant: 'success', title: 'Berhasil masuk' })
+      // Use hard navigation so the middleware/proxy sees the freshly-set session cookie immediately.
+      const next = typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('next')
+        : null
+      const destination = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard'
+      window.location.assign(destination)
     } catch (err) {
       const fieldErrors = getFieldErrors(err)
+      const message = getErrorMessage(err)
       if (Object.keys(fieldErrors).length > 0) setFormErrors(fieldErrors)
-      setError(getErrorMessage(err))
+      setError(message)
       toastApiError(err, 'Login gagal')
     } finally {
       setIsLoading(false)

@@ -16,7 +16,7 @@ import {
   IconUsers,
 } from "@tabler/icons-react"
 
-import { NavMain } from "@/components/nav-main"
+import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
 import {
@@ -59,10 +59,10 @@ function resolveMenuIcon(iconName: string) {
   }
 }
 
-const fallbackNavMain = [
-  { title: "Dashboard", url: "/dashboard", icon: IconDashboard, group: "Utama" },
-  { title: "Kelola Role & IAM", url: "/admin/roles", icon: IconShield, group: "Administrasi" },
-  { title: "Pengaturan Akun", url: "/akun", icon: IconSettings, group: "Akun" },
+const fallbackNavMain: NavItem[] = [
+  { title: "Dashboard", url: "/dashboard", icon: IconDashboard },
+  { title: "Kelola Role & IAM", url: "/admin/roles", icon: IconShield },
+  { title: "Pengaturan Akun", url: "/akun", icon: IconSettings },
 ]
 
 const navSecondary = [{ title: "Bantuan", url: "/", icon: IconHelp }]
@@ -73,6 +73,36 @@ const initialUser: SidebarUser = {
   name: "Pengguna AlurDidik",
   email: "Memuat profil...",
   avatar: "/next.svg",
+}
+
+type MenuTreeNode = {
+  id: number
+  code: string
+  label: string
+  path: string
+  icon: string
+  group: string
+  sort_order: number
+  is_active: boolean
+  parent_id?: number | null
+  children?: MenuTreeNode[]
+}
+
+function sortMenus(items: MenuTreeNode[]): MenuTreeNode[] {
+  return [...items]
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.label.localeCompare(b.label))
+    .map((item) => ({ ...item, children: item.children ? sortMenus(item.children) : [] }))
+}
+
+function toNavItems(items: MenuTreeNode[]): NavItem[] {
+  return sortMenus(items)
+    .filter((m) => m.is_active !== false)
+    .map((m) => ({
+      title: m.label,
+      url: m.path || "#",
+      icon: resolveMenuIcon(m.icon),
+      children: m.children && m.children.length > 0 ? toNavItems(m.children) : undefined,
+    }))
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -126,24 +156,27 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }, [])
 
   const navGroups = React.useMemo(() => {
-    const source =
-      menusStatus === "ready" && menus.length > 0
-        ? menus.map((m) => ({
-            title: m.label,
-            url: m.path,
-            icon: resolveMenuIcon(m.icon),
-            group: m.group?.trim() || "Menu",
-          }))
-        : fallbackNavMain
-
-    const grouped = new Map<string, { title: string; url: string; icon: typeof IconDashboard }[]>()
-    for (const item of source) {
-      const key = item.group || "Menu"
-      const arr = grouped.get(key) ?? []
-      arr.push({ title: item.title, url: item.url, icon: item.icon })
-      grouped.set(key, arr)
+    if (menusStatus === "ready" && menus.length > 0) {
+      const grouped = new Map<string, MenuTreeNode[]>()
+      for (const item of sortMenus(menus as MenuTreeNode[])) {
+        if (item.is_active === false) continue
+        const key = item.group?.trim() || "Menu"
+        const arr = grouped.get(key) ?? []
+        arr.push(item)
+        grouped.set(key, arr)
+      }
+      return Array.from(grouped.entries()).map(([label, items]) => ({
+        label,
+        items: toNavItems(items),
+      }))
     }
-    return Array.from(grouped.entries()).map(([label, items]) => ({ label, items }))
+
+    return [
+      {
+        label: "Utama",
+        items: fallbackNavMain,
+      },
+    ]
   }, [menus, menusStatus])
 
   return (

@@ -1,12 +1,24 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { IconDeviceDesktop, IconRefresh } from '@tabler/icons-react'
 import { AuthFeedback } from '@/components/auth/auth-feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { authApi, getErrorMessage, type UserSessionItem } from '@/lib/auth-api'
 import { toast, toastApiError } from '@/lib/toast'
+
+function formatSessionTime(value?: string | null) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}
 
 export function SessionsCard() {
   const [sessions, setSessions] = useState<UserSessionItem[]>([])
@@ -58,57 +70,94 @@ export function SessionsCard() {
     }
   }
 
+  const activeCount = sessions.filter((s) => !s.revoked_at).length
+
   return (
-    <Card className="border-border/80 shadow-sm lg:col-span-2">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle className="text-lg">Sesi Perangkat Aktif</CardTitle>
-            <CardDescription>
-              Daftar sesi login Anda melalui <code>GET /api/v1/auth/sessions</code>.
-            </CardDescription>
+    <Card className="border-border/80 shadow-sm">
+      <CardHeader className="border-b border-border/60 pb-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <CardTitle className="text-base font-semibold">Sesi Perangkat</CardTitle>
+              {!loading && sessions.length > 0 ? (
+                <Badge variant="secondary" className="font-normal">
+                  {activeCount} aktif
+                </Badge>
+              ) : null}
+            </div>
+            <CardDescription>Kelola perangkat yang sedang masuk ke akun Anda.</CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-            {loading ? 'Memuat...' : 'Muat Ulang'}
+          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="shrink-0">
+            <IconRefresh className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{loading ? 'Memuat...' : 'Muat ulang'}</span>
           </Button>
         </div>
       </CardHeader>
-      <CardContent>
-        {error ? <AuthFeedback variant="error">{error}</AuthFeedback> : null}
-        {!loading && sessions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Belum ada sesi tercatat.</p>
-        ) : (
+      <CardContent className="pt-4">
+        {error ? <AuthFeedback variant="error" className="mb-4">{error}</AuthFeedback> : null}
+
+        {loading && sessions.length === 0 ? (
           <div className="space-y-3">
-            {sessions.map((s) => (
-              <div
-                key={s.id}
-                className="flex flex-col justify-between gap-3 rounded-lg border border-border/70 bg-muted/20 p-3 sm:flex-row sm:items-center"
-              >
-                <div className="space-y-1 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-foreground">
-                      {s.device_info || 'Perangkat Tidak Diketahui'}
-                    </span>
-                    <Badge variant={s.revoked_at ? 'secondary' : 'default'}>
-                      {s.revoked_at ? 'Dicabut' : 'Aktif'}
-                    </Badge>
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="rounded-lg border border-border/70 p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-2 flex-1">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-3.5 w-64 max-w-full" />
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    IP: {s.ip_address || '—'} · Terakhir aktif: {s.last_used_at || s.created_at}
-                  </p>
+                  <Skeleton className="h-8 w-20" />
                 </div>
-                {!s.revoked_at ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleRevoke(s.id)}
-                    disabled={revokingId === s.id}
-                  >
-                    {revokingId === s.id ? 'Mencabut...' : 'Cabut Sesi'}
-                  </Button>
-                ) : null}
               </div>
             ))}
+          </div>
+        ) : !loading && sessions.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-6">
+            <p className="text-sm font-medium text-foreground">Belum ada sesi tercatat</p>
+            <p className="mt-1 text-sm text-muted-foreground">Sesi login perangkat akan muncul di sini.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {sessions.map((s) => {
+              const isRevoked = !!s.revoked_at
+              return (
+                <div
+                  key={s.id}
+                  className={`flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between ${
+                    isRevoked ? 'border-border/60 bg-muted/10' : 'border-border/70 bg-background'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <IconDeviceDesktop className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {s.device_info || 'Perangkat tidak diketahui'}
+                        </span>
+                      </div>
+                      <Badge variant={isRevoked ? 'secondary' : 'outline'} className={isRevoked ? '' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}>
+                        {isRevoked ? 'Dicabut' : 'Aktif'}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      <span>IP: <span className="font-mono text-[11px] text-foreground/80">{s.ip_address || '—'}</span></span>
+                      <span>Terakhir aktif: {formatSessionTime(s.last_used_at || s.created_at)}</span>
+                      <span>Dibuat: {formatSessionTime(s.created_at)}</span>
+                    </div>
+                  </div>
+                  {!isRevoked ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleRevoke(s.id)}
+                      disabled={revokingId === s.id}
+                      className="shrink-0 sm:self-center"
+                    >
+                      {revokingId === s.id ? 'Mencabut...' : 'Cabut sesi'}
+                    </Button>
+                  ) : null}
+                </div>
+              )
+            })}
           </div>
         )}
       </CardContent>

@@ -25,6 +25,37 @@ function getGreetingName(sessionName?: string | null, me?: MeResponse | null) {
   return me?.full_name || sessionName || me?.username || "Pengguna"
 }
 
+function StatItem({
+  icon,
+  label,
+  value,
+  detail,
+  loading,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: React.ReactNode
+  detail?: React.ReactNode
+  loading?: boolean
+}) {
+  return (
+    <div className="min-w-0 px-4 py-4 sm:px-5">
+      <div className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground">
+        <span className="text-muted-foreground/80">{icon}</span>
+        <span>{label}</span>
+      </div>
+      <div className="mt-2 min-h-7">
+        {loading ? <Skeleton className="h-7 w-24" /> : <div className="text-xl font-semibold tracking-tight text-foreground">{value}</div>}
+      </div>
+      {detail ? (
+        <div className="mt-1.5 min-h-5 text-sm text-muted-foreground">
+          {loading ? <Skeleton className="h-4 w-32" /> : detail}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function DashboardContent() {
   const { session, isChecking } = useSessionGuard()
   const [me, setMe] = React.useState<MeResponse | null>(null)
@@ -33,35 +64,67 @@ export function DashboardContent() {
   const [error, setError] = React.useState<string | null>(null)
   const [reloadKey, setReloadKey] = React.useState(0)
   const { menus, status: menusStatus, error: menusError, reload: reloadMenus } = useMenus({
-    enabled: !!session?.userId && !isChecking,
+    enabled: !!session && !isChecking,
   })
 
+  const quickMenus = React.useMemo(() => {
+    const out: { code: string; label: string; path: string; group: string }[] = []
+    const walk = (items: typeof menus) => {
+      for (const m of items) {
+        if (m.path && m.path !== "/dashboard" && m.is_active !== false) {
+          out.push({ code: m.code, label: m.label, path: m.path, group: m.group || "Menu" })
+        }
+        if (m.children?.length) walk(m.children)
+      }
+    }
+    walk(menus)
+    return out.slice(0, 8)
+  }, [menus])
+
   React.useEffect(() => {
-    if (isChecking || !session?.userId) return
+    if (isChecking || !session) return
     let active = true
 
-    Promise.all([
-      authApi.me(),
-      authApi
-        .permissions(session.userId)
-        .catch(() => ({ user_id: session.userId, permissions: [] as string[] })),
-    ])
-      .then(([meRes, permsRes]) => {
+    const load = async () => {
+      setStatus("loading")
+      setError(null)
+      try {
+        const meRes = await authApi.me()
         if (!active) return
         setMe(meRes)
-        setPermissionCount(permsRes.permissions?.length ?? 0)
+
+        const roleCount = meRes.role_codes?.length ?? session.roleCodes?.length ?? 0
+        // Prefer permissions from /me when available; fall back to permissions endpoint.
+        if (Array.isArray(meRes.permissions)) {
+          setPermissionCount(meRes.permissions.length)
+        } else if (session.userId > 0) {
+          try {
+            const permsRes = await authApi.permissions(session.userId)
+            if (!active) return
+            setPermissionCount(permsRes.permissions?.length ?? 0)
+          } catch {
+            if (!active) return
+            setPermissionCount(null)
+          }
+        } else {
+          setPermissionCount(null)
+        }
+
+        // keep roleCount referenced for clarity (used via me/session below)
+        void roleCount
         setStatus("ready")
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!active) return
         setError(getErrorMessage(err))
         setStatus("error")
-      })
+      }
+    }
 
+    void load()
     return () => {
       active = false
     }
-  }, [isChecking, session?.userId, reloadKey])
+  }, [isChecking, session, reloadKey])
 
   const handleRetry = () => {
     setError(null)
@@ -72,10 +135,34 @@ export function DashboardContent() {
 
   if (isChecking) {
     return (
-      <div className="px-4 lg:px-6">
-        <Card className="border-border/80">
-          <CardContent className="py-10 text-sm text-muted-foreground">Memuat sesi...</CardContent>
+      <div className="space-y-5 px-4 lg:px-6" aria-label="Memuat dashboard" aria-busy="true">
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-56" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </div>
+        <Card className="border-border/80 py-0">
+          <CardContent className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-3">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-7 w-28" />
+                <Skeleton className="h-4 w-36" />
+              </div>
+            ))}
+          </CardContent>
         </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Card key={i} className="border-border/80">
+              <CardContent className="space-y-3 p-5">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-12 w-full rounded-lg" />
+                <Skeleton className="h-12 w-full rounded-lg" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
     )
   }
@@ -91,19 +178,27 @@ export function DashboardContent() {
   }
 
   const name = getGreetingName(session.fullName || session.username, me)
-  const roleCodes = session.roleCodes ?? []
-  const quickMenus = menus.filter((m) => m.path !== "/dashboard").slice(0, 6)
+  const roleCodes = me?.role_codes?.length ? me.role_codes : session.roleCodes ?? []
   const menuLoadError = menusError
+  const identity = me?.email || session.username || "—"
+  const isLoading = status === "loading"
 
   return (
-    <div className="flex flex-col gap-4 px-4 lg:px-6">
-      <div className="space-y-1">
-        <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">Ringkasan</p>
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">Selamat datang, {name}</h2>
-        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Ini ringkasan akun dan akses Anda di AlurDidik. Modul akademik dan PPDB akan muncul di sini sesuai peran yang
-          aktif.
-        </p>
+    <div className="flex flex-col gap-5 px-4 lg:px-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold tracking-[0.16em] uppercase text-primary">Ringkasan</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Selamat datang, {name}</h2>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+            Pantau akses akun dan masuk ke modul yang tersedia untuk peran Anda.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="inline-flex size-2 rounded-full bg-emerald-500" aria-hidden="true" />
+          <span>Sesi aktif</span>
+          {session.username ? <span className="text-muted-foreground/60">•</span> : null}
+          {session.username ? <span className="font-medium text-foreground/80">{session.username}</span> : null}
+        </div>
       </div>
 
       {error ? (
@@ -128,97 +223,111 @@ export function DashboardContent() {
         </AuthFeedback>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className="border-border/80">
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-2">
-              <IconUser className="size-4" /> Akun
-            </CardDescription>
-            <CardTitle className="text-lg">{status === "loading" ? <Skeleton className="h-6 w-36" /> : name}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {status === "loading" ? <Skeleton className="h-4 w-28" /> : me?.email || session.username || "—"}
-          </CardContent>
-        </Card>
+      <Card className="border-border/80 py-0 shadow-sm">
+        <div className="grid divide-y divide-border/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4 xl:divide-y-0">
+          <StatItem
+            icon={<IconUser className="size-4" />}
+            label="Akun"
+            loading={isLoading}
+            value={name}
+            detail={<span className="block truncate">{identity}</span>}
+          />
+          <StatItem
+            icon={<IconShieldCheck className="size-4" />}
+            label="Peran aktif"
+            loading={isLoading && roleCodes.length === 0 && !me}
+            value={roleCodes.length > 0 ? `${roleCodes.length} peran` : "Belum ada"}
+            detail={
+              roleCodes.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {roleCodes.slice(0, 3).map((role) => (
+                    <Badge key={role} variant="secondary" className="font-normal">
+                      {role}
+                    </Badge>
+                  ))}
+                  {roleCodes.length > 3 ? (
+                    <span className="text-xs text-muted-foreground">+{roleCodes.length - 3} lainnya</span>
+                  ) : null}
+                </div>
+              ) : (
+                "Hubungi admin untuk penetapan peran."
+              )
+            }
+          />
+          <StatItem
+            icon={<IconClipboardList className="size-4" />}
+            label="Izin akses"
+            loading={isLoading && permissionCount === null}
+            value={permissionCount ?? "—"}
+            detail={
+              permissionCount === 0
+                ? "Belum ada izin aktif."
+                : permissionCount !== null
+                  ? "Permission aktif untuk akun ini."
+                  : "Detail izin belum tersedia."
+            }
+          />
+          <StatItem
+            icon={<IconCalendarEvent className="size-4" />}
+            label="Status akun"
+            loading={false}
+            value={me?.is_active === false ? "Nonaktif" : "Aktif"}
+            detail={
+              me
+                ? me.is_verified
+                  ? "Akun terverifikasi."
+                  : "Akun belum terverifikasi."
+                : "Status sinkron dengan sesi masuk."
+            }
+          />
+        </div>
+      </Card>
 
-        <Card className="border-border/80">
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-2">
-              <IconShieldCheck className="size-4" /> Peran aktif
-            </CardDescription>
-            <CardTitle className="text-lg">{roleCodes.length > 0 ? `${roleCodes.length} peran` : "Belum ada peran"}</CardTitle>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
+        <Card className="border-border/80 shadow-sm">
+          <CardHeader className="border-b border-border/60 pb-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <CardTitle className="text-base font-semibold">Akses cepat</CardTitle>
+                <CardDescription>Modul yang tersedia untuk akun Anda.</CardDescription>
+              </div>
+              {!isLoading && quickMenus.length > 0 ? (
+                <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+                  {quickMenus.length} menu
+                </span>
+              ) : null}
+            </div>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {roleCodes.length > 0 ? (
-              roleCodes.map((role) => (
-                <Badge key={role} variant="secondary">
-                  {role}
-                </Badge>
-              ))
-            ) : (
-              <span className="text-sm text-muted-foreground">Hubungi admin untuk penetapan peran.</span>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/80">
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-2">
-              <IconClipboardList className="size-4" /> Izin akses
-            </CardDescription>
-            <CardTitle className="text-lg">
-              {status === "loading" ? <Skeleton className="h-6 w-16" /> : (permissionCount ?? "—")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {permissionCount === 0 ? "Belum ada izin. Periksa penetapan peran." : "Permission aktif untuk akun ini."}
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/80">
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-2">
-              <IconCalendarEvent className="size-4" /> Status sesi
-            </CardDescription>
-            <CardTitle className="text-lg">Aktif</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">Anda masuk sebagai {session.username || "pengguna"}.</CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <Card className="border-border/80">
-          <CardHeader>
-            <CardTitle className="text-lg">Akses cepat</CardTitle>
-            <CardDescription>Menu yang tersedia untuk akun Anda.</CardDescription>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="pt-4">
             {menusStatus === "loading" || menusStatus === "idle" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="h-16 w-full rounded-xl" />
+                  <Skeleton key={i} className="h-14 w-full rounded-lg" />
                 ))}
               </div>
             ) : quickMenus.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {quickMenus.map((item) => (
                   <Link
                     key={item.code}
                     href={item.path}
-                    className="group flex items-center justify-between rounded-xl border border-border/70 bg-card px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-foreground">{item.label}</p>
-                      <p className="truncate text-xs text-muted-foreground">{item.path}</p>
+                      <p className="truncate text-sm font-medium text-foreground">{item.label}</p>
+                      <p className="truncate text-xs text-muted-foreground">{item.group}</p>
                     </div>
-                    <IconArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                    <IconArrowRight
+                      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Link>
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 py-6">
+              <div className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-6">
                 <p className="font-medium text-foreground">Belum ada modul yang ditugaskan</p>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                <p className="mt-1 max-w-md text-sm leading-6 text-muted-foreground">
                   Menu akan muncul sesuai peran Anda. Untuk sementara, Anda bisa mengelola keamanan akun.
                 </p>
                 <Button asChild className="mt-4" size="sm">
@@ -229,29 +338,42 @@ export function DashboardContent() {
           </CardContent>
         </Card>
 
-        <Card className="border-border/80">
-          <CardHeader>
-            <CardTitle className="text-lg">Langkah berikutnya</CardTitle>
-            <CardDescription>Hal yang bisa Anda lakukan sekarang.</CardDescription>
+        <Card className="border-border/80 shadow-sm">
+          <CardHeader className="border-b border-border/60 pb-4">
+            <CardTitle className="text-base font-semibold">Langkah berikutnya</CardTitle>
+            <CardDescription>Tindakan yang bisa dilakukan sekarang.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="rounded-xl border border-border/70 p-4">
-              <p className="font-medium text-foreground">Periksa keamanan akun</p>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Pastikan kata sandi kuat dan tinjau sesi perangkat aktif.
-              </p>
-              <Button asChild variant="outline" size="sm" className="mt-3">
-                <Link href="/akun">Kelola akun</Link>
-              </Button>
-            </div>
-            <div className="rounded-xl border border-border/70 p-4">
-              <p className="font-medium text-foreground">Butuh bantuan?</p>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Jika akses belum sesuai, hubungi admin sekolah untuk penyesuaian peran.
-              </p>
-              <Button asChild variant="ghost" size="sm" className="mt-3 px-0">
-                <Link href="/">Kembali ke beranda</Link>
-              </Button>
+          <CardContent className="p-0">
+            <div className="divide-y divide-border/60">
+              <div className="flex items-start justify-between gap-4 px-6 py-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">Periksa keamanan akun</p>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    Pastikan kata sandi kuat dan tinjau sesi perangkat aktif.
+                  </p>
+                </div>
+                <Button asChild variant="outline" size="sm" className="shrink-0">
+                  <Link href="/akun">Kelola akun</Link>
+                </Button>
+              </div>
+              <div className="flex items-start justify-between gap-4 px-6 py-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">Akses belum sesuai?</p>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    Hubungi admin sekolah untuk penyesuaian peran atau menu.
+                  </p>
+                </div>
+                <Button asChild variant="ghost" size="sm" className="shrink-0">
+                  <Link href="/">Beranda</Link>
+                </Button>
+              </div>
+              {me?.must_change_password ? (
+                <div className="px-6 py-4">
+                  <AuthFeedback variant="info" title="Perlu tindakan">
+                    Akun Anda diminta mengganti kata sandi. Buka pengaturan akun untuk memperbarui kata sandi.
+                  </AuthFeedback>
+                </div>
+              ) : null}
             </div>
           </CardContent>
         </Card>

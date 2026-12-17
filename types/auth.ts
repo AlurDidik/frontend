@@ -1,154 +1,212 @@
+import type { MessageResponse } from './api'
+
 export interface LoginRequest {
-  identifier: string
-  password: string
-  ip_address?: string | null
-  user_agent?: string | null
+  identifier: string;
+  ip_address?: string | null;
+  password: string;
+  user_agent?: string | null;
 }
 
 export interface LoginResponse {
-  access_token: string
-  refresh_token: string
-  token_type: string
-  expires_in: number
+  access_token: string;
+  expires_in: number;
+  refresh_token: string;
+  token_type: string;
 }
 
 export interface RegisterRequest {
-  username: string
-  password: string
-  full_name: string
-  email?: string | null
-  phone?: string | null
-  role_code?: string | null
+  email?: string | null;
+  full_name: string;
+  password: string;
+  phone?: string | null;
+  role_code?: string | null;
+  username: string;
 }
 
 export interface RegisterResponse {
-  user_id: number
-  username: string
-  is_verified: boolean
-  verification_token: string
-  role_code: string
+  is_verified: boolean;
+  role_code: string;
+  user_id: number;
+  username: string;
+  verification_token: string;
 }
 
-export interface PasswordResetTokenResponse {
-  reset_token: string
-  channel: string
-  expires_at: string
-}
-
-export interface UserPermissionsResponse {
-  user_id: number
-  permissions: string[]
-}
-
-export interface AssignRoleRequest {
-  user_id: number
-  role_code: string
-  assigned_by?: number | null
-}
-
-export interface MeResponse {
-  user_id: number
-  username: string
-  full_name: string
-  email?: string | null
-  phone?: string | null
-  is_active: boolean
-  is_verified: boolean
-  must_change_password: boolean
-  role_codes: string[]
-  permissions: string[]
+export interface VerifyAccountRequest {
+  ip_address?: string | null;
+  token: string;
+  user_agent?: string | null;
 }
 
 export interface ResendVerificationRequest {
-  identifier: string
-  channel?: string | null
+  channel?: string | null;
+  identifier: string;
 }
 
 export interface ResendVerificationResponse {
-  verification_token: string
-  channel: string
-  expires_at: string
+  channel: string;
+  expires_at: string;
+  verification_token: string;
+}
+
+export interface PasswordResetRequestBody {
+  channel: string;
+  identifier: string;
+  ip_address?: string | null;
+  user_agent?: string | null;
+}
+
+export interface PasswordResetTokenResponse {
+  channel: string;
+  expires_at: string;
+  reset_token: string;
+}
+
+export interface PasswordResetConfirmBody {
+  ip_address?: string | null;
+  new_password: string;
+  token: string;
+  user_agent?: string | null;
+}
+
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+  user_id?: number | null;
+}
+
+export interface RefreshSessionRequest {
+  ip_address?: string | null;
+  refresh_token: string;
+  user_agent?: string | null;
+}
+
+export interface LogoutRequest {
+  user_id?: number | null;
+}
+
+export interface MeResponse {
+  email?: string | null;
+  full_name: string;
+  is_active: boolean;
+  is_verified: boolean;
+  must_change_password: boolean;
+  permissions: string[];
+  phone?: string | null;
+  role_codes: string[];
+  user_id: number;
+  username: string;
+}
+
+export interface UserPermissionsResponse {
+  permissions: string[];
+  user_id: number;
+}
+
+export interface AssignRoleRequest {
+  assigned_by?: number | null;
+  role_code: string;
+  user_id: number;
+}
+
+export interface AssignRolePermissionsRequest {
+  permission_codes: string[];
 }
 
 export interface UserSessionItem {
-  id: string
-  device_info?: string | null
-  ip_address?: string | null
-  expires_at: string
-  last_used_at?: string | null
-  revoked_at?: string | null
-  created_at: string
+  created_at: string;
+  device_info?: string | null;
+  expires_at: string;
+  id: string;
+  ip_address?: string | null;
+  last_used_at?: string | null;
+  revoked_at?: string | null;
 }
 
 export interface MenuItem {
-  code: string
-  label: string
-  path: string
-  icon: string
-  group: string
+  children: MenuItem[];
+  code: string;
+  group: string;
+  icon: string;
+  id: number;
+  is_active: boolean;
+  label: string;
+  parent_id?: number | null;
+  path: string;
+  sort_order: number;
 }
 
 export interface UserMenusResponse {
-  user_id: number
-  role_codes: string[]
-  menus: MenuItem[]
+  menus: MenuItem[];
+  role_codes: string[];
+  user_id: number;
 }
 
 export interface UpsertMenuRequest {
-  code: string
-  label: string
-  path: string
-  icon?: string | null
-  group?: string | null
-  sort_order?: number | null
-  is_active?: boolean | null
+  code: string;
+  group?: string | null;
+  icon?: string | null;
+  is_active?: boolean | null;
+  label: string;
+  parent_id?: number | null;
+  path: string;
+  sort_order?: number | null;
+}
+
+export interface UpdateMenuRequest {
+  clear_parent?: boolean | null;
+  group?: string | null;
+  icon?: string | null;
+  is_active?: boolean | null;
+  label?: string | null;
+  parent_id?: number | null;
+  path?: string | null;
+  sort_order?: number | null;
 }
 
 export interface AssignRoleMenusRequest {
-  role_code: string
-  menu_codes: string[]
+  menu_codes: string[];
+  role_code: string;
 }
 
 export interface AdminUserItem {
-  id: number
-  username: string
-  full_name: string
-  email?: string | null
-  phone?: string | null
-  is_active: boolean
-  is_verified: boolean
-  failed_login_attempts: number
-  locked_until?: string | null
-  last_login_at?: string | null
-  created_at: string
+  created_at: string;
+  email?: string | null;
+  failed_login_attempts: number;
+  full_name: string;
+  id: number;
+  is_active: boolean;
+  is_verified: boolean;
+  last_login_at?: string | null;
+  locked_until?: string | null;
+  phone?: string | null;
+  username: string;
 }
 
 export interface UpdateUserStatusRequest {
-  is_active?: boolean | null
-  is_verified?: boolean | null
-  unlock?: boolean | null
+  is_active?: boolean | null;
+  is_verified?: boolean | null;
+  unlock?: boolean | null;
 }
 
 export interface RoleItem {
-  id: number
-  code: string
-  name: string
-  description?: string | null
+  code: string;
+  description?: string | null;
+  id: number;
+  name: string;
 }
 
 export interface PermissionItem {
-  id: number
-  code: string
-  name: string
-  description?: string | null
+  code: string;
+  description?: string | null;
+  id: number;
+  name: string;
 }
 
 export interface AuditLogItem {
-  id: number
-  user_id?: number | null
-  event_type: string
-  ip_address?: string | null
-  user_agent?: string | null
-  metadata: Record<string, unknown>
-  created_at: string
+  created_at: string;
+  event_type: string;
+  id: number;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  user_id?: number | null;
 }

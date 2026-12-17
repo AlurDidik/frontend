@@ -1,12 +1,45 @@
-export interface ApiError {
-  code: string
-  message: string
-  details?: { field: string; issue: string }[] | null
-  trace_id?: string | null
-  timestamp?: string | null
-  retry_after_seconds?: number | null
+export type ApiError = ErrorBody;
+
+export function isApiError(value: unknown): value is { error: ApiError } {
+  return typeof value === 'object' && value !== null && 'error' in value
+}
+
+export interface ErrorDetail {
+  field: string;
+  issue: string;
+}
+
+export interface ErrorDetailSchema {
+  field: string;
+  issue: string;
+}
+
+export interface ErrorBody {
+  code: string;
+  details?: ErrorDetail[] | null;
+  message: string;
+  retry_after_seconds?: number | null;
+  timestamp?: string | null;
+  trace_id?: string | null;
+}
+
+export interface AppErrorBodySchema {
+  code: string;
+  details?: ErrorDetailSchema[] | null;
+  message: string;
+  retry_after_seconds?: number | null;
+  timestamp?: string | null;
+  trace_id?: string | null;
+}
+
+export interface ErrorResponse {
+  error: ErrorBody;
+}
+
+export interface AppError {
+  error: AppErrorBodySchema;
 }
 
 export interface MessageResponse {
-  message: string
+  message: string;
 }

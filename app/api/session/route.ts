@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { decodeJwtClaims, SESSION_COOKIE_NAME, type SessionPayload } from '@/lib/session'
+import { decodeJwtClaims, SESSION_COOKIE_NAME, type SessionPayload } from '@/lib/session-shared'
 
 export async function POST(request: Request) {
   let body: SessionPayload
@@ -14,15 +14,17 @@ export async function POST(request: Request) {
   }
 
   const decoded = decodeJwtClaims(body.access_token)
-  if (!decoded) {
-    return NextResponse.json({ error: 'Invalid access_token' }, { status: 400 })
-  }
-
-  const cookieValue = JSON.stringify({
-    user_id: decoded.userId,
-    username: decoded.username,
-    role_codes: decoded.roleCodes,
-  })
+  const cookieValue = JSON.stringify(
+    decoded
+      ? {
+          user_id: decoded.userId,
+          username: decoded.username,
+          role_codes: decoded.roleCodes,
+        }
+      : {
+          token_present: true,
+        },
+  )
 
   const res = NextResponse.json({ ok: true })
   res.cookies.set(SESSION_COOKIE_NAME, cookieValue, {
