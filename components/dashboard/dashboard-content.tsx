@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSessionGuard } from "@/hooks/use-session-guard"
-import { authApi, getErrorMessage, type MeResponse, type MenuItem } from "@/lib/auth-api"
+import { useMenus } from "@/hooks/use-menus"
+import { authApi, getErrorMessage, type MeResponse } from "@/lib/auth-api"
 
 type LoadState = "loading" | "ready" | "error"
 
@@ -27,11 +28,13 @@ function getGreetingName(sessionName?: string | null, me?: MeResponse | null) {
 export function DashboardContent() {
   const { session, isChecking } = useSessionGuard()
   const [me, setMe] = React.useState<MeResponse | null>(null)
-  const [menus, setMenus] = React.useState<MenuItem[]>([])
   const [permissionCount, setPermissionCount] = React.useState<number | null>(null)
   const [status, setStatus] = React.useState<LoadState>("loading")
   const [error, setError] = React.useState<string | null>(null)
   const [reloadKey, setReloadKey] = React.useState(0)
+  const { menus, status: menusStatus, error: menusError, reload: reloadMenus } = useMenus({
+    enabled: !!session?.userId && !isChecking,
+  })
 
   React.useEffect(() => {
     if (isChecking || !session?.userId) return
@@ -39,15 +42,13 @@ export function DashboardContent() {
 
     Promise.all([
       authApi.me(),
-      authApi.menus().catch(() => ({ menus: [] as MenuItem[] })),
       authApi
         .permissions(session.userId)
         .catch(() => ({ user_id: session.userId, permissions: [] as string[] })),
     ])
-      .then(([meRes, menusRes, permsRes]) => {
+      .then(([meRes, permsRes]) => {
         if (!active) return
         setMe(meRes)
-        setMenus(menusRes.menus ?? [])
         setPermissionCount(permsRes.permissions?.length ?? 0)
         setStatus("ready")
       })
@@ -66,9 +67,10 @@ export function DashboardContent() {
     setError(null)
     setStatus("loading")
     setReloadKey((k) => k + 1)
+    reloadMenus()
   }
 
-  if (isChecking || !session) {
+  if (isChecking) {
     return (
       <div className="px-4 lg:px-6">
         <Card className="border-border/80">
@@ -78,9 +80,20 @@ export function DashboardContent() {
     )
   }
 
+  if (!session) {
+    return (
+      <div className="px-4 lg:px-6">
+        <Card className="border-border/80">
+          <CardContent className="py-10 text-sm text-muted-foreground">Mengarahkan ke halaman masuk...</CardContent>
+        </Card>
+      </div>
+    )
+  }
+
   const name = getGreetingName(session.fullName || session.username, me)
   const roleCodes = session.roleCodes ?? []
   const quickMenus = menus.filter((m) => m.path !== "/dashboard").slice(0, 6)
+  const menuLoadError = menusError
 
   return (
     <div className="flex flex-col gap-4 px-4 lg:px-6">
@@ -99,6 +112,17 @@ export function DashboardContent() {
             <span>{error}</span>
             <Button variant="outline" size="sm" onClick={handleRetry}>
               Coba lagi
+            </Button>
+          </div>
+        </AuthFeedback>
+      ) : null}
+
+      {!error && menuLoadError ? (
+        <AuthFeedback variant="error" title="Gagal memuat menu">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{menuLoadError}</span>
+            <Button variant="outline" size="sm" onClick={reloadMenus}>
+              Muat ulang menu
             </Button>
           </div>
         </AuthFeedback>
@@ -169,7 +193,7 @@ export function DashboardContent() {
             <CardDescription>Menu yang tersedia untuk akun Anda.</CardDescription>
           </CardHeader>
           <CardContent>
-            {status === "loading" ? (
+            {menusStatus === "loading" || menusStatus === "idle" ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-16 w-full rounded-xl" />

@@ -42,10 +42,15 @@ export function NavUser({
   }
 }) {
   const { isMobile } = useSidebar()
-  const [userId] = React.useState<number | undefined>(() => {
-    if (typeof window === "undefined") return undefined
-    return getSession()?.userId
-  })
+  const [userId, setUserId] = React.useState<number | undefined>(undefined)
+
+  React.useEffect(() => {
+    // Defer to avoid synchronous setState-in-effect lint and keep SSR/client first render consistent.
+    queueMicrotask(() => {
+      setUserId(getSession()?.userId)
+    })
+  }, [])
+
   const { logout, isLoggingOut } = useLogout(userId)
   const initials = getInitials(user.name)
 

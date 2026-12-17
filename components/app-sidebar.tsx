@@ -28,7 +28,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { authApi, type MenuItem } from "@/lib/auth-api"
+import { authApi } from "@/lib/auth-api"
+import { useMenus } from "@/hooks/use-menus"
 import { getSession } from "@/lib/session"
 
 function resolveMenuIcon(iconName: string) {
@@ -59,45 +60,51 @@ function resolveMenuIcon(iconName: string) {
 }
 
 const fallbackNavMain = [
-  { title: "Dashboard", url: "/dashboard", icon: IconDashboard },
-  { title: "Kelola Role & IAM", url: "/admin/roles", icon: IconShield },
-  { title: "Pengaturan Akun", url: "/akun", icon: IconSettings },
+  { title: "Dashboard", url: "/dashboard", icon: IconDashboard, group: "Utama" },
+  { title: "Kelola Role & IAM", url: "/admin/roles", icon: IconShield, group: "Administrasi" },
+  { title: "Pengaturan Akun", url: "/akun", icon: IconSettings, group: "Akun" },
 ]
 
 const navSecondary = [{ title: "Bantuan", url: "/", icon: IconHelp }]
 
 type SidebarUser = { name: string; email: string; avatar: string }
 
-function getInitialUser(): SidebarUser {
-  const base = { name: "Pengguna AlurDidik", email: "Memuat profil...", avatar: "/next.svg" }
-  if (typeof window === "undefined") return base
-  const session = getSession()
-  if (!session) return { ...base, email: "Belum masuk" }
-  return {
-    ...base,
-    name: session.fullName || session.username || base.name,
-    email: session.username || base.email,
-  }
+const initialUser: SidebarUser = {
+  name: "Pengguna AlurDidik",
+  email: "Memuat profil...",
+  avatar: "/next.svg",
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const [menus, setMenus] = React.useState<MenuItem[] | null>(null)
-  const [user, setUser] = React.useState<SidebarUser>(getInitialUser)
+  const [user, setUser] = React.useState<SidebarUser>(initialUser)
+  const [hasSession, setHasSession] = React.useState(false)
+
+  React.useEffect(() => {
+    queueMicrotask(() => {
+      setHasSession(!!getSession())
+    })
+  }, [])
+  const { menus, status: menusStatus } = useMenus({ enabled: hasSession })
 
   React.useEffect(() => {
     const session = getSession()
-    if (!session) return
+    if (!session) {
+      // Defer to avoid synchronous setState-in-effect lint; also keeps SSR/client initial render consistent.
+      queueMicrotask(() => {
+        setUser((prev) => ({ ...prev, email: "Belum masuk" }))
+      })
+      return
+    }
+
+    queueMicrotask(() => {
+      setUser((prev) => ({
+        ...prev,
+        name: session.fullName || session.username || prev.name,
+        email: session.username || prev.email,
+      }))
+    })
 
     let active = true
-    authApi
-      .menus()
-      .then((res) => {
-        if (active && res.menus.length > 0) setMenus(res.menus)
-      })
-      .catch(() => {
-        // Keep fallback nav items
-      })
-
     authApi
       .me()
       .then((me) => {
@@ -118,13 +125,26 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     }
   }, [])
 
-  const navMain = menus
-    ? menus.map((m) => ({
-        title: m.label,
-        url: m.path,
-        icon: resolveMenuIcon(m.icon),
-      }))
-    : fallbackNavMain
+  const navGroups = React.useMemo(() => {
+    const source =
+      menusStatus === "ready" && menus.length > 0
+        ? menus.map((m) => ({
+            title: m.label,
+            url: m.path,
+            icon: resolveMenuIcon(m.icon),
+            group: m.group?.trim() || "Menu",
+          }))
+        : fallbackNavMain
+
+    const grouped = new Map<string, { title: string; url: string; icon: typeof IconDashboard }[]>()
+    for (const item of source) {
+      const key = item.group || "Menu"
+      const arr = grouped.get(key) ?? []
+      arr.push({ title: item.title, url: item.url, icon: item.icon })
+      grouped.set(key, arr)
+    }
+    return Array.from(grouped.entries()).map(([label, items]) => ({ label, items }))
+  }, [menus, menusStatus])
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -143,7 +163,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navMain} />
+        {navGroups.map((group, index) => (
+          <NavMain key={`${group.label}-${index}`} label={group.label} items={group.items} />
+        ))}
         <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>

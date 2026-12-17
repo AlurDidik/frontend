@@ -7,6 +7,7 @@ import { type Icon } from "@tabler/icons-react"
 import {
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -14,7 +15,9 @@ import {
 
 export function NavMain({
   items,
+  label,
 }: {
+  label?: string
   items: {
     title: string
     url: string
@@ -25,6 +28,7 @@ export function NavMain({
 
   return (
     <SidebarGroup>
+      {label ? <SidebarGroupLabel>{label}</SidebarGroupLabel> : null}
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => {
@@ -34,7 +38,7 @@ export function NavMain({
                 : pathname === item.url || pathname.startsWith(`${item.url}/`)
 
             return (
-              <SidebarMenuItem key={item.title}>
+              <SidebarMenuItem key={item.url}>
                 <SidebarMenuButton asChild tooltip={item.title} isActive={isActive}>
                   <Link href={item.url}>
                     {item.icon ? <item.icon /> : null}

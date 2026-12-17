@@ -27,6 +27,7 @@ import {
   type PermissionItem,
   type RoleItem,
 } from '@/lib/auth-api'
+import { invalidateMenusCache } from '@/hooks/use-menus'
 import { toast, toastApiError } from '@/lib/toast'
 
 const AVAILABLE_ROLES = [
@@ -89,6 +90,7 @@ export default function AdminIamPage() {
     try {
       const res = await authApi.menus()
       setMenus(res.menus)
+      invalidateMenusCache()
     } catch (err) {
       toastApiError(err, 'Gagal memuat menu')
     }

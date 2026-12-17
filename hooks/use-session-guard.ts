@@ -1,38 +1,29 @@
 'use client'
 
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getSession, type Session } from '@/lib/session'
-
-const emptySubscribe = () => () => {}
-const getServerSnapshot = () => undefined as Session | null | undefined
-
-let cachedKey: string | null = null
-let cachedValue: Session | null = null
-
-function getClientSnapshot(): Session | null {
-  if (typeof window === 'undefined') return null
-  const key = [
-    localStorage.getItem('session_token') ?? '',
-    localStorage.getItem('access_token') ?? '',
-    localStorage.getItem('user_id') ?? '',
-    localStorage.getItem('username') ?? '',
-    localStorage.getItem('user_name') ?? '',
-    localStorage.getItem('role_codes') ?? '',
-  ].join('\u0000')
-
-  if (key === cachedKey) return cachedValue
-  cachedKey = key
-  cachedValue = getSession()
-  return cachedValue
-}
+import { clearSession, clearSessionCookie, getSession, type Session } from '@/lib/session'
 
 export function useSessionGuard() {
   const router = useRouter()
-  const session = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot)
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
 
   useEffect(() => {
-    if (session === null) router.replace('/login')
+    // Defer to avoid synchronous setState-in-effect lint and keep SSR/client first render consistent.
+    queueMicrotask(() => {
+      setSession(getSession())
+    })
+  }, [])
+
+  useEffect(() => {
+    if (session === null) {
+      // Clear any stale server-side session cookie to avoid a middleware/client redirect loop
+      // (cookie exists but local session is missing).
+      void clearSessionCookie().finally(() => {
+        clearSession()
+        router.replace('/login')
+      })
+    }
   }, [router, session])
 
   return {
