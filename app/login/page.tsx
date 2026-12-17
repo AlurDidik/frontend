@@ -6,6 +6,7 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { Field } from '@/components/auth/field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { useLoginForm } from '@/hooks/use-login-form'
 import { t } from '@/lib/locales'
 
@@ -45,10 +46,9 @@ export default function LoginPage() {
         </Field>
 
         <Field label={copy.common.password} htmlFor="password" error={formErrors.password}>
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="current-password"
             placeholder={copy.common.passwordPlaceholder}
             aria-invalid={!!formErrors.password}

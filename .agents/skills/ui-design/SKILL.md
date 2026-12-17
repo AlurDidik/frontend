@@ -9,38 +9,52 @@ metadata:
 
 # Uizze UI Design
 
-## Work from the product
+## 1. Work from the product
 
-Read the brief, existing UI, components, tokens, assets, and any PRODUCT.md or DESIGN.md before designing. The user's request and project constraints outrank this skill. Preserve an established visual system for extensions and polish; replace it only for an approved redesign. A new project does not require those files.
+Before designing or editing UI, inspect the actual codebase and constraints:
+1. Read the brief, target screen/route, and any `PRODUCT.md` or `DESIGN.md`.
+2. Inspect existing design tokens, theme CSS (e.g., `globals.css`), shared UI primitives (e.g., `components/ui/`), and layout shells so new work inherits the established system.
+3. Identify the **audience**, **primary task**, **reachable states** (loading, empty, error, success, disabled, overflow), and **intended result**.
 
-Identify the audience, primary task, important states, and intended result. Ask only about missing choices that would materially change the work. A precise request is enough to proceed; do not turn a small fix into a discovery workshop.
+Rules of precedence:
+- User request and project constraints outrank this skill.
+- Preserve an established visual system for extensions and polish; replace it only for an approved redesign.
+- Ask only about missing choices that would materially change the work. A precise request is enough to proceed—do not turn a small fix into a discovery workshop.
 
-## Select the workflow
+## 2. Select the workflow
 
-Load the playbook for the requested action, plus the platform and craft guidance needed to execute it:
+Load only the playbooks relevant to the requested action. Multiple complementary playbooks may be combined.
 
-- New interface or major redesign: [new-work](reference/new-work.md)
-- Product or dashboard work: [operate](reference/operate.md)
-- Refinement and polish: [polish](reference/polish.md)
-- Simplification: [distill](reference/distill.md)
-- Explicit audit: [audit](reference/audit.md), read-only unless fixes were requested
-- Native iOS: [iOS](reference/ios.md), alongside the action's playbook
-- Explicit `/overdrive`, “Uizze Overdrive”, or a request for exceptional interaction work: [Overdrive](reference/overdrive.md)
+| Intent / Situation | Playbook |
+| :--- | :--- |
+| New interface, page, or major redesign | [new-work](reference/new-work.md) |
+| Product, admin, or dashboard UI (tables, forms, filters, drawers) | [operate](reference/operate.md) |
+| Visual refinement and polish of existing UI | [polish](reference/polish.md) |
+| Simplification, decluttering, or reducing cognitive load | [distill](reference/distill.md) |
+| Explicit UI/UX audit (read-only unless fixes were requested) | [audit](reference/audit.md) |
+| Native iOS work (combine with action playbook) | [iOS](reference/ios.md) |
+| Explicit `/overdrive`, “Uizze Overdrive”, or ambitious interaction work | [Overdrive](reference/overdrive.md) |
 
-For implementation, use [craft](reference/craft.md) after the direction is settled. Load only relevant files; multiple complementary playbooks are allowed. Overdrive is opt-in, not the default for ordinary UI work. It requires a chosen direction before implementation.
+**Cross-cutting standards (apply during implementation & review):**
+- Craft, accessibility, typography, color, and layout floor: [craft](reference/craft.md)
+- Avoiding generic AI UI patterns: [anti-slop](reference/anti-slop.md)
+- Browser/device rendering and state verification: [visual-verification](reference/visual-verification.md)
 
-“Use Uizze Overdrive on this screen” works through this router; a native slash command depends on the host. These are self-contained Markdown playbooks, not an installer, background service, or executable engine.
+> Overdrive is opt-in, not the default for ordinary UI work, and requires a chosen direction before implementation. These are self-contained Markdown playbooks, not an installer, background service, or executable engine.
 
-## Optional Uizze evidence
+## 3. Optional Uizze evidence
 
-Read [the reference policy](references/uizze-reference-policy.md) before using `find_ui_references` or `find_ui_materials`. Inspect relevant visual evidence when it can inform the layout, state, interaction, or assets. Use the host's available tools, not invented calls or connections. Paid retrieval is optional; missing access does not block local design work.
+Read [the reference policy](references/uizze-reference-policy.md) before using `find_ui_references` or `find_ui_materials`. Inspect relevant visual evidence when it can inform layout, state, interaction, or assets. Use the host's available tools, not invented calls or connections. Paid retrieval is optional; missing access does not block local design work.
 
-Distinguish an exact reference, a related example, no match, and a service error. Briefly disclose a limitation that affected the result. Never claim an image was inspected or a state was found without evidence.
+Distinguish an exact reference, a related example, no match, and a service error. Briefly disclose any limitation that affected the result. Never claim an image was inspected or a state was found without evidence.
 
-## Finish
+## 4. Finish gate
 
-Build the requested scope and exercise its important states. Render and inspect the real result at representative desktop/mobile sizes or native device classes, including the user's reported failing size. Compare it with the chosen direction or supplied reference, not just with the absence of runtime errors.
+Follow [visual-verification](reference/visual-verification.md) to close the loop:
+1. Build the requested scope and exercise all reachable states (including long text, empty lists, validation/network errors, and keyboard navigation).
+2. Render and inspect the real result at representative desktop (`1280×800` / `1440×900`) and mobile (`375×812`) sizes—plus any reported failing size.
+3. Compare against the chosen direction or supplied reference, not merely the absence of runtime errors.
+4. Batch material fixes, re-render, and re-inspect. Stop once the requested result is verified; do not invent extra scope.
+5. Keep the handoff concise: what changed, what was actually verified (distinguishing code/build checks from visual/browser verification), and any remaining limitation.
 
-Fix material problems in a batch, then render and inspect again. Stop once the requested result is verified; do not keep inventing work. If a bounded pass cannot resolve an issue, report it instead of claiming a pass. When rendering is unavailable, distinguish code checks from visual verification.
-
-Keep the handoff concise: what changed, what was actually tested, and any remaining limitation. A skill does not authorize publishing, purchases, new dependencies, account changes, or destructive actions.
+A skill does not authorize publishing, purchases, new dependencies, account changes, or destructive actions.

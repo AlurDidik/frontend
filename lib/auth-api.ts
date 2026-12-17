@@ -62,6 +62,17 @@ export type {
   UserSessionItem,
 }
 
+function toArray<T>(value: unknown, key?: string): T[] {
+  if (Array.isArray(value)) return value as T[]
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>
+    if (key && Array.isArray(obj[key])) return obj[key] as T[]
+    if (Array.isArray(obj.data)) return obj.data as T[]
+    if (Array.isArray(obj.items)) return obj.items as T[]
+  }
+  return []
+}
+
 export class AuthApiError extends Error {
   status: number
   code: string
@@ -250,14 +261,18 @@ export const authApi = {
   menus: () => request<UserMenusResponse>('/api/v1/auth/menus', { method: 'GET' }),
 
   // Admin menu management
-  listMenus: (params?: { tree?: boolean }) => {
+  listMenus: async (params?: { tree?: boolean }) => {
     const qs = new URLSearchParams()
     if (params?.tree !== undefined) qs.set('tree', String(params.tree))
     const query = qs.toString()
-    return request<MenuItem[]>(`/api/v1/auth/menus/all${query ? `?${query}` : ''}`, { method: 'GET' })
+    const res = await request<unknown>(`/api/v1/auth/menus/all${query ? `?${query}` : ''}`, { method: 'GET' })
+    return toArray<MenuItem>(res, 'menus')
   },
 
-  menuTree: () => request<MenuItem[]>('/api/v1/auth/menus/tree', { method: 'GET' }),
+  menuTree: async () => {
+    const res = await request<unknown>('/api/v1/auth/menus/tree', { method: 'GET' })
+    return toArray<MenuItem>(res, 'menus')
+  },
 
   getMenu: (id: number) => request<MenuItem>(`/api/v1/auth/menus/${id}`, { method: 'GET' }),
 
@@ -276,14 +291,15 @@ export const authApi = {
       body: JSON.stringify(body),
     }),
 
-  users: (params?: { search?: string; is_active?: boolean }) => {
+  users: async (params?: { search?: string; is_active?: boolean }) => {
     const qs = new URLSearchParams()
     if (params?.search) qs.set('search', params.search)
     if (params?.is_active !== undefined) qs.set('is_active', String(params.is_active))
     const query = qs.toString()
-    return request<AdminUserItem[]>(`/api/v1/auth/users${query ? `?${query}` : ''}`, {
+    const res = await request<unknown>(`/api/v1/auth/users${query ? `?${query}` : ''}`, {
       method: 'GET',
     })
+    return toArray<AdminUserItem>(res, 'users')
   },
 
   updateUserStatus: (userId: number, body: UpdateUserStatusRequest) =>
@@ -295,10 +311,15 @@ export const authApi = {
   deleteUser: (userId: number) =>
     request<MessageResponse>(`/api/v1/auth/users/${userId}`, { method: 'DELETE' }),
 
-  roles: () => request<RoleItem[]>('/api/v1/auth/roles', { method: 'GET' }),
+  roles: async () => {
+    const res = await request<unknown>('/api/v1/auth/roles', { method: 'GET' })
+    return toArray<RoleItem>(res, 'roles')
+  },
 
-  permissionsCatalog: () =>
-    request<PermissionItem[]>('/api/v1/auth/permissions', { method: 'GET' }),
+  permissionsCatalog: async () => {
+    const res = await request<unknown>('/api/v1/auth/permissions', { method: 'GET' })
+    return toArray<PermissionItem>(res, 'permissions')
+  },
 
   assignRolePermissions: (roleId: number, permissionCodes: string[]) =>
     request<MessageResponse>(`/api/v1/auth/roles/${roleId}/permissions`, {
@@ -306,15 +327,16 @@ export const authApi = {
       body: JSON.stringify({ permission_codes: permissionCodes }),
     }),
 
-  auditLogs: (params?: { user_id?: number; event_type?: string; limit?: number }) => {
+  auditLogs: async (params?: { user_id?: number; event_type?: string; limit?: number }) => {
     const qs = new URLSearchParams()
     if (params?.user_id !== undefined) qs.set('user_id', String(params.user_id))
     if (params?.event_type) qs.set('event_type', params.event_type)
     if (params?.limit !== undefined) qs.set('limit', String(params.limit))
     const query = qs.toString()
-    return request<AuditLogItem[]>(`/api/v1/auth/audit-logs${query ? `?${query}` : ''}`, {
+    const res = await request<unknown>(`/api/v1/auth/audit-logs${query ? `?${query}` : ''}`, {
       method: 'GET',
     })
+    return toArray<AuditLogItem>(res, 'logs')
   },
 }
 

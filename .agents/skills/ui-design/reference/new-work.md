@@ -2,43 +2,64 @@
 
 Adapted by Uizze from the licensed Impeccable new-work workflow; see the archive's NOTICE and MODIFICATIONS.md.
 
-## Establish what must remain true
+## 1. Establish what must remain true
 
-Read the brief, representative screens, components, tokens, assets, and existing product/design documentation. Separate product facts from visual choices.
+Read the brief, representative screens, components, tokens, assets, and existing product/design documentation (`PRODUCT.md`, `DESIGN.md`, `globals.css`, `components/ui/`). Separate product facts from visual choices:
 
-- An addition to an established surface inherits its identity. Solve the new task, hierarchy, content, and states without an identity exercise.
-- A new surface inside an established product inherits its visual system but may need a different composition.
-- An approved redesign may replace the visual language, not the product's truth, working behavior, or explicit brand commitments.
-- A new product needs a chosen direction, not a default dashboard or landing-page template.
+- **Addition to an established surface:** inherits its identity. Solve the new task, hierarchy, content, and states without an identity exercise.
+- **New surface inside an established product:** inherits its visual system (tokens, typography, component primitives) while adapting composition to the task.
+- **Approved redesign:** may replace the visual language, not the product's truth, working behavior, data contracts, or explicit brand commitments.
+- **New product:** needs a chosen direction, not a default dashboard or landing-page template.
 
-Choose the surface's main purpose: persuade, operate, read, or experience. A purchase page must communicate a real offer and action; an operational screen must expose tasks and state; reading needs structure and wayfinding; an experiential surface must lead with the work itself. These purposes guide the composition, not a prescribed aesthetic.
+Choose the surface's main purpose: **persuade**, **operate**, **read**, or **experience**.
+- *Persuade* (landing, pricing, onboarding): communicate the real offer and primary action immediately.
+- *Operate* (admin, dashboard, editor): expose current location, tasks, and system state clearly.
+- *Read* (docs, reports, articles): prioritize structure, measure (`60ch–75ch`), and wayfinding.
+- *Experience* (showcase, interactive canvas): lead with the work itself.
 
-## Decide before building
+## 2. Decide before building
 
 Ask only what changes the result: audience, job, primary action, real content, constraints, and what must not change. Do not re-ask settled facts or request CSS values from the user.
 
-For an open-ended whole surface or new identity, propose two or three substantially different, product-grounded directions. Describe the first viewport, information density, type/colour character, and the interaction that matters. Include a real tradeoff. Get the user's choice before committing a new identity; an already supplied direction or explicit delegation of that choice is enough. Do not present colour-swapped versions of the same template.
+For an open-ended whole surface or new identity, propose **2–3 substantially different, product-grounded directions** before coding. For each option, specify:
+1. **First viewport & composition** (what occupies the initial screen and why)
+2. **Information density** (compact operational vs. spacious editorial)
+3. **Type, color & material character** (surface contrast, accent discipline, border/elevation style)
+4. **Key interaction** (the primary workflow or signature interaction)
+5. **Real tradeoff** (what this direction optimizes for vs. what it gives up)
 
-Use relevant real-product references when available, and inspect them. Extract the structural lesson: how a table exposes comparison, how a form recovers from errors, how an onboarding step teaches the next action. A reference is evidence, not a licence to copy a brand.
+Get the user's choice before committing a new identity; an already supplied direction or explicit delegation is enough. Do not present color-swapped versions of the same template.
 
-Write a short design contract in the working plan or an existing development brief: purpose, composition, typography/colour/material roles, responsive changes, required states, and a verifiable finish condition. Keep it out of browser-delivered content. Do not create a documentation system for a small task.
+Use relevant real-product references when available, and inspect them. Extract the structural lesson (how a table exposes comparison, how a form recovers from errors, how onboarding teaches the next action). A reference is evidence, not a license to copy a brand.
 
-## Build the chosen direction
+## 3. Design contract
 
-Start with the first meaningful viewport, using realistic content and actual assets. It must communicate the product's task or offer immediately, with an obvious next action. Do not replace missing product substance with decorative cards, empty charts, gradients, or invented metrics.
+Before writing UI code for a non-trivial screen, write a concise **Design Contract** in your working plan or brief (never in browser-delivered UI):
 
-If the user provided or approved a visual comp, compare against that actual image at its dimensions. Measure layout regions, spacing, type scale, asset crops, and control placement. It is a spatial target, not just a mood. Keep text and controls semantic and usable. Do not ship a screenshot of the comp as a fake working interface. Do not fabricate features or commercial claims found in generated imagery.
+```markdown
+- **Purpose & Audience:** [Who uses this and what job they are completing]
+- **First Viewport:** [Primary focal point + primary CTA + visible context]
+- **Visual System:** [Existing tokens/primitives used, or chosen direction's type/color/surface roles]
+- **Responsive Strategy:** [What stacks, collapses into drawers/sheets, scrolls horizontally, or stays sticky at 375px / 768px / 1280px]
+- **Reachable States:** [Default, loading, empty, validation/network error, success, disabled, long-text overflow]
+- **Finish Condition:** [Concrete user flows + viewports to verify before declaring done]
+```
 
-Carry the selected visual language through navigation, inputs, buttons, content and secondary states. Distinction can come from composition, product-specific content, strong typography, imagery or interaction; it need not come from unusual controls. Do not quietly dilute the approved direction into the first familiar template.
+Do not create a heavy documentation system for a small task.
 
-Use available project assets and licensed materials. Verify image/font sources and provide a functional fallback; do not fetch or install dependencies without the task's authority. For genuinely new design systems, capture the final reusable decisions in the project's normal design documentation. Preserve existing DESIGN.md unless an update is in scope.
+## 4. Build the chosen direction
 
-## Complete and verify
+- **Lead with substance:** Start with the first meaningful viewport using realistic domain content and actual assets. Do not replace missing product substance with decorative KPI cards, empty charts, gradients, or invented metrics.
+- **Comp fidelity (when a visual comp is provided):** Measure layout regions, spacing, type scale, asset crops, and control placement against the image at its dimensions. Keep text and controls semantic and accessible—never ship a static screenshot as a fake interface or invent features shown in placeholder imagery.
+- **System coherence:** Carry the selected visual language through navigation, inputs, buttons, tables, empty states, and dialogs. Do not quietly dilute the approved direction into a generic template.
+- **Assets & tokens:** Use existing project assets, icon sets, and licensed materials. Verify image/font sources and provide functional fallbacks; do not install new dependencies without task authority. Preserve existing `DESIGN.md` unless an update is explicitly in scope.
 
-Apply [craft](craft.md), and [operate](operate.md) or [iOS](ios.md) where relevant. Implement reachable loading, empty, error, disabled, success and recovery states, not a decorative collection of impossible states.
+## 5. Complete and verify
 
-Make responsive choices structural: decide what stacks, collapses, scrolls, or remains fixed. Use the real copy, long values, and small screens. Implement the actual primary interaction; a convincing screenshot with inert controls is unfinished.
+Apply [craft](craft.md), [anti-slop](anti-slop.md), and [operate](operate.md) or [iOS](ios.md) where relevant:
+1. Implement all reachable states (loading, empty, error, disabled, success, recovery)—not impossible decorative states.
+2. Make responsive choices structural and test with long values and small screens (`375×812`).
+3. Implement the actual primary interaction; a convincing screenshot with inert controls is unfinished.
+4. Follow [visual-verification](visual-verification.md): render at desktop and mobile sizes, wait for fonts/images, inspect settled states, batch material fixes, and re-verify.
 
-Render the built result at representative sizes. Inspect full context and detail crops, not only a thumbnail. Compare the hierarchy, composition and interaction with the design contract and supplied reference. Wait for fonts/images and capture settled states; broken captures are not design evidence.
-
-Fix material gaps in one batch, then inspect the changed result again. Continue only while resolving named issues within the agreed scope; if a pass makes no progress, report the limitation and the next decision. Do not announce a complete visual pass when rendering, a required state, or the requested target was not checked.
+Do not announce a complete visual pass when rendering, a required state, or the requested target was not checked.

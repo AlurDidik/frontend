@@ -1,0 +1,30 @@
+export const account = {
+  sessions: {
+    title: 'Sesi Perangkat',
+    description: 'Kelola perangkat yang sedang masuk ke akun Anda.',
+    activeCount: (count: number) => `${count} aktif`,
+    refresh: 'Muat ulang',
+    loading: 'Memuat...',
+    emptyTitle: 'Belum ada sesi tercatat',
+    emptyDescription: 'Sesi login perangkat akan muncul di sini.',
+    unknownDevice: 'Perangkat tidak diketahui',
+    statusActive: 'Aktif',
+    statusRevoked: 'Dicabut',
+    ipLabel: 'IP:',
+    lastActiveLabel: 'Terakhir aktif:',
+    createdAtLabel: 'Dibuat:',
+    revokeButton: 'Cabut sesi',
+    revokingButton: 'Mencabut...',
+    revokeSuccessToast: 'Sesi dicabut',
+    revokeErrorToast: 'Gagal mencabut sesi',
+    confirmDialog: {
+      title: 'Cabut sesi perangkat?',
+      descriptionPrefix: 'Perangkat',
+      descriptionMiddle: (ip?: string | null) =>
+        `(IP: ${ip || '—'}) akan dikeluarkan dan harus masuk ulang.`,
+      cancel: 'Batal',
+      confirm: 'Ya, Cabut Sesi',
+      confirming: 'Mencabut...',
+    },
+  },
+} as const

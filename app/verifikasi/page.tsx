@@ -26,7 +26,7 @@ function VerifyForm() {
     e.preventDefault()
     const id = resendId.trim()
     if (!id) {
-      toast({ variant: "destructive", title: "Masukkan username atau email" })
+      toast({ variant: "destructive", title: copy.verify.resend.missingIdentifierToast })
       return
     }
     setResending(true)
@@ -39,11 +39,11 @@ function VerifyForm() {
       }
       toast({
         variant: "success",
-        title: "Token verifikasi dikirim ulang",
-        description: `Kanal: ${res.channel}`,
+        title: copy.verify.resend.successToast,
+        description: copy.verify.resend.channelDescription(res.channel),
       })
     } catch (err) {
-      toastApiError(err, "Gagal mengirim ulang token")
+      toastApiError(err, copy.verify.resend.errorToast)
     } finally {
       setResending(false)
     }
@@ -100,27 +100,27 @@ function VerifyForm() {
           <Separator />
           <form onSubmit={onResend} className="space-y-3" noValidate>
             <p className="text-xs font-medium text-muted-foreground">
-              Token kedaluwarsa atau belum diterima? Kirim ulang token verifikasi:
+              {copy.verify.resend.prompt}
             </p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
                 type="text"
                 value={resendId}
                 onChange={(e) => setResendId(e.target.value)}
-                placeholder="Username atau email akun"
+                placeholder={copy.verify.resend.placeholder}
                 className="h-9 flex-1"
-                aria-label="Username atau email untuk kirim ulang token"
+                aria-label={copy.verify.resend.ariaLabel}
               />
               <Button type="submit" variant="outline" size="sm" disabled={resending} className="sm:self-auto">
-                {resending ? "Mengirim..." : "Kirim ulang"}
+                {resending ? copy.verify.resend.submitting : copy.verify.resend.submit}
               </Button>
             </div>
             {showDevToken ? (
               <p className="text-xs text-muted-foreground">
-                Token baru (dev): <code className="font-mono text-foreground">{resentToken}</code>
+                {copy.verify.resend.devTokenLabel} <code className="font-mono text-foreground">{resentToken}</code>
               </p>
             ) : resentToken ? (
-              <p className="text-xs text-muted-foreground">Token baru telah dikirim. Periksa kanal verifikasi Anda.</p>
+              <p className="text-xs text-muted-foreground">{copy.verify.resend.sentNotice}</p>
             ) : null}
           </form>
         </div>

@@ -60,7 +60,7 @@ export default function AccountPage() {
     )
   }
 
-  const displayName = session.fullName || session.username || "Pengguna"
+  const displayName = session.fullName || session.username || copy.account.defaultDisplayName
 
   return (
     <AppShell title={copy.account.settings} description={copy.account.description}>
@@ -81,7 +81,7 @@ export default function AccountPage() {
                   <span className="hidden text-muted-foreground/40 sm:inline">•</span>
                   <span className="inline-flex items-center gap-1.5">
                     <IconShield className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>{session.roleCodes.length} peran</span>
+                    <span>{copy.account.roleCount(session.roleCodes.length)}</span>
                   </span>
                 </div>
               </div>
@@ -147,7 +147,7 @@ export default function AccountPage() {
                 ) : permissions ? (
                   permissions.length > 0 ? (
                     <div className="space-y-3">
-                      <p className="text-xs text-muted-foreground">{permissions.length} izin aktif</p>
+                      <p className="text-xs text-muted-foreground">{copy.account.activePermissionCount(permissions.length)}</p>
                       <ul className="grid gap-2 sm:grid-cols-2">
                         {permissions.map((p) => (
                           <li
@@ -162,12 +162,12 @@ export default function AccountPage() {
                   ) : (
                     <div className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-5">
                       <p className="text-sm font-medium text-foreground">{copy.account.noPermissions}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">Izin akan muncul setelah peran Anda memiliki permission.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{copy.account.noPermissionsHint}</p>
                     </div>
                   )
                 ) : !permError ? (
                   <div className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-5">
-                    <p className="text-sm font-medium text-foreground">Lihat izin akses Anda</p>
+                    <p className="text-sm font-medium text-foreground">{copy.account.permissionsEmptyTitle}</p>
                     <p className="mt-1 text-sm text-muted-foreground">{copy.account.permissionsPrompt}</p>
                   </div>
                 ) : null}
@@ -234,7 +234,7 @@ export default function AccountPage() {
                 </Field>
 
                 <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-4">
-                  <p className="text-xs text-muted-foreground">Gunakan kata sandi yang unik dan sulit ditebak.</p>
+                  <p className="text-xs text-muted-foreground">{copy.account.passwordSafetyHint}</p>
                   <Button type="submit" disabled={isSaving} className="shrink-0">
                     {isSaving ? copy.account.changingPassword : copy.account.changePasswordSubmit}
                   </Button>

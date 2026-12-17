@@ -3,17 +3,42 @@
 import * as React from "react"
 import Link from "next/link"
 import {
+  type Icon,
+  IconAdjustmentsHorizontal,
+  IconArrowsExchange,
+  IconAward,
+  IconBell,
   IconBook,
+  IconCalculator,
   IconCalendar,
+  IconCalendarCheck,
+  IconCalendarEvent,
+  IconCalendarTime,
   IconChartBar,
+  IconCircleCheck,
+  IconClipboardList,
+  IconClock,
   IconDashboard,
+  IconDevices,
+  IconFileCheck,
   IconFileDescription,
+  IconFileDiff,
+  IconFileImport,
   IconHelp,
+  IconInbox,
+  IconKey,
+  IconLayoutGrid,
   IconListDetails,
+  IconListTree,
+  IconSend,
   IconSettings,
   IconShield,
+  IconSpeakerphone,
+  IconStack2,
+  IconUserCheck,
   IconUserPlus,
   IconUsers,
+  IconWand,
 } from "@tabler/icons-react"
 
 import { NavMain, type NavItem } from "@/components/nav-main"
@@ -32,31 +57,52 @@ import { authApi } from "@/lib/auth-api"
 import { useMenus } from "@/hooks/use-menus"
 import { getSession } from "@/lib/session"
 
-function resolveMenuIcon(iconName: string) {
-  switch (iconName) {
-    case "layout-dashboard":
-      return IconDashboard
-    case "shield":
-      return IconShield
-    case "calendar":
-    case "calendar-check":
-      return IconCalendar
-    case "user-plus":
-      return IconUserPlus
-    case "users":
-    case "graduation-cap":
-      return IconUsers
-    case "book-open":
-      return IconBook
-    case "bar-chart":
-      return IconChartBar
-    case "file-text":
-      return IconFileDescription
-    case "user-cog":
-      return IconSettings
-    default:
-      return IconListDetails
-  }
+const MENU_ICON_MAP: Record<string, Icon> = {
+  "layout-dashboard": IconDashboard,
+  shield: IconShield,
+  users: IconUsers,
+  "graduation-cap": IconUsers,
+  "user-plus": IconUserPlus,
+  "user-check": IconUserCheck,
+  "user-cog": IconSettings,
+  settings: IconSettings,
+  "key-round": IconKey,
+  "scroll-text": IconFileDescription,
+  "file-text": IconFileDescription,
+  "list-tree": IconListTree,
+  "monitor-smartphone": IconDevices,
+  calendar: IconCalendar,
+  "calendar-days": IconCalendar,
+  "calendar-range": IconCalendarEvent,
+  "calendar-check": IconCalendarCheck,
+  "calendar-check-2": IconCalendarCheck,
+  "calendar-clock": IconCalendarTime,
+  "file-input": IconFileImport,
+  "file-check-2": IconFileCheck,
+  "file-diff": IconFileDiff,
+  "arrow-right-left": IconArrowsExchange,
+  megaphone: IconSpeakerphone,
+  inbox: IconInbox,
+  layers: IconStack2,
+  "book-open": IconBook,
+  "book-copy": IconBook,
+  "clipboard-list": IconClipboardList,
+  "layout-grid": IconLayoutGrid,
+  "wand-sparkles": IconWand,
+  clock: IconClock,
+  "chart-column": IconChartBar,
+  "chart-bar": IconChartBar,
+  "bar-chart": IconChartBar,
+  award: IconAward,
+  calculator: IconCalculator,
+  send: IconSend,
+  bell: IconBell,
+  "sliders-horizontal": IconAdjustmentsHorizontal,
+  "circle-check": IconCircleCheck,
+}
+
+function resolveMenuIcon(iconName: string): Icon {
+  return MENU_ICON_MAP[iconName] ?? IconListDetails
 }
 
 const fallbackNavMain: NavItem[] = [
@@ -72,7 +118,7 @@ type SidebarUser = { name: string; email: string; avatar: string }
 const initialUser: SidebarUser = {
   name: "Pengguna AlurDidik",
   email: "Memuat profil...",
-  avatar: "/next.svg",
+  avatar: "",
 }
 
 type MenuTreeNode = {
@@ -142,7 +188,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           setUser({
             name: me.full_name || me.username,
             email: me.email || me.username,
-            avatar: "/next.svg",
+            avatar: "",
           })
         }
       })

@@ -2,28 +2,59 @@
 
 Adapted from Impeccable's craft floor. Apply after choosing the direction, not as a substitute for one. The project's established system and explicit user choices take priority over general aesthetic preferences.
 
-## Inspect the built interface
+## 1. Visual & structural craft
 
 Check these together while exercising the actual screen:
 
-- **Hierarchy:** the primary task or message reads first; supporting information is visibly subordinate. Use scale, weight, alignment and grouping before adding more containers.
-- **Typography:** readable line lengths and line height; coherent scale; deliberate weights; no clipped ascenders, awkward heading wraps or truncated essential labels. Use tabular numerals for comparisons. A system font is appropriate for native/product UI; choose a distinctive face only when the direction benefits and licensing/loading are handled.
-- **Spacing:** relationships are visible. Related controls sit together, separate sections have breathing room, and optical alignment agrees with the grid. Avoid arbitrary one-off gaps.
-- **Colour:** semantic roles stay consistent. Verify text contrast (normally 4.5:1; large text 3:1), focus visibility and readable disabled/error states. Colour alone must not communicate meaning.
-- **Surfaces and assets:** coherent borders, radii and depth; correct image aspect ratio/crop; sharp assets at displayed size. No broken images, accidental seams or duplicate device/status chrome.
-- **Controls:** labels describe actions; focus order and keyboard operation work; touch targets are usable. Standard controls remain recognisable. Loading and disabled states explain what is happening, and errors offer recovery.
-- **Layout:** test the requested width, a narrow/mobile width and the principal desktop/native device class. Long names, empty lists, large text, keyboard insets and overflowing menus must not break the task.
-- **Motion:** explain continuity, state or feedback. Keep content visible without animation, honour reduced motion, avoid blocking interaction behind entrance sequences, and test interruption/reversal.
-- **Content:** real product language and credible data. Label fixtures as illustrative. Do not invent customers, testimonials, capabilities or performance results.
+- **Hierarchy:** The primary task or message reads first; supporting metadata is visibly subordinate. Use scale, weight, alignment, and whitespace before adding more borders or containers.
+- **Typography:**
+  - Body text: comfortable reading size (`14px–16px` for product UI, `16px–18px` for long-form reading) and line height (`1.4–1.6` for body, `1.1–1.25` for headings).
+  - Readable measure: cap long-form prose around `60ch–75ch`.
+  - Deliberate weights and coherent scale; no clipped ascenders/descenders, awkward heading wraps, or truncated essential labels.
+  - Use `tabular-nums` (`font-variant-numeric: tabular-nums`) for tables, prices, counts, timestamps, and metrics so columns align.
+  - A system font or existing project font is appropriate for product UI; introduce a distinctive face only when the direction benefits and licensing/loading are handled.
+- **Spacing & alignment:**
+  - Relationships are visible: tighter spacing within a group, wider spacing between distinct sections.
+  - Optical alignment agrees with the grid (icons aligned with text baselines, card padding consistent across siblings). Avoid arbitrary one-off pixel/rem gaps.
+- **Color & contrast:**
+  - Semantic roles stay consistent (primary action, destructive, warning, success, muted).
+  - Text contrast meets WCAG 2.1 AA: **>= 4.5:1** for normal text, **>= 3:1** for large text (`>= 18pt` / `24px` or `>= 14pt` / `18.66px` bold) and UI component borders/icons.
+  - Focus indicators are clearly visible (`focus-visible` ring with >= 3:1 contrast against adjacent colors).
+  - Disabled and error states remain legible; **color alone never communicates meaning** (pair with icon, label, or pattern).
+  - If the product supports dark mode, verify surface hierarchy, border visibility, and asset/logo contrast in both themes.
+- **Surfaces & assets:**
+  - Coherent border radii (nested inner radius <= outer radius, e.g., `inner = outer - padding`), consistent border weight, and restrained elevation.
+  - Correct image aspect ratios and `object-cover` / `object-position` crops; sharp assets at displayed size; explicit dimensions or aspect-ratio boxes to prevent layout shift (CLS).
+  - No broken images, accidental seams, or duplicate device/status chrome.
 
-## Detect habitual design
+## 2. Controls, keyboard & accessibility
 
-Repeated icon-title-text cards, decorative charts, nested panels, gradient headlines, glass backgrounds, indiscriminate pill shapes and identical section entrances are common defaults. They are not universal bans. Keep a treatment when it serves the chosen direction or real task; replace it when it adds no information or conflicts with the product.
+- **Labels & semantics:** Use native `<button>`, `<a>`, `<input>`, `<select>`, `<label>` elements before ARIA workarounds. Every icon-only button has an accessible name (`aria-label` or `sr-only` text).
+- **Touch & pointer targets:** Interactive controls have a comfortable hit area (aim for **>= 44×44px** on touch/mobile, and at least **24×24px** minimum on dense desktop toolbars with adequate spacing).
+- **Keyboard operation:**
+  - `Tab` / `Shift+Tab` follows visual reading order; no keyboard traps.
+  - `Enter` / `Space` activates buttons and toggles; `Escape` closes dialogs, popovers, and menus and restores focus to the trigger.
+  - Composite widgets (tabs, menus, listboxes, comboboxes) support `Arrow` keys per WAI-ARIA patterns.
+- **States & recovery:** Loading (`aria-busy` or clear spinner/skeleton), disabled (explain why when non-obvious), empty (explain what belongs here + primary next action), and error states (inline near the field + actionable recovery).
 
-Ask what the screen actually communicates and enables. “It compiles” and “nothing overlaps” do not establish visual quality. Compare the rendered hierarchy and detail with the user's target, not just with a list of defects.
+## 3. Layout & resilience
 
-## Close the loop
+Test at the requested width, mobile (`375px`), tablet (`768px`), and desktop (`1280px+`):
+- Stress-test with **long names/emails/titles**, **empty lists**, **large numbers**, **200% text zoom**, and **overflowing menus**.
+- Prevent horizontal page overflow on mobile; contain wide tables inside dedicated horizontal scroll wrappers or transform them into stacked cards.
+- Ensure dropdowns, tooltips, and popovers are not clipped by `overflow: hidden` / `overflow: auto` ancestors (use portals or proper positioning).
 
-Batch material corrections, recapture the affected sizes/states, and inspect the new captures. Check actual controls as well as screenshots. Run the project's relevant tests.
+## 4. Motion & content
 
-Report the scope of verification accurately. Do not turn an unavailable browser, failed service call, skipped device or unresolved finding into a pass. Do not create a novelty score or add effects merely to satisfy a checklist.
+- **Motion:** Explain continuity, state, or feedback. Keep content visible without animation, honor `prefers-reduced-motion: reduce`, avoid blocking interaction behind entrance sequences, and ensure transitions are interruptible/reversible.
+- **Content:** Use real product language and credible data. Label fixtures as illustrative. Do not invent customers, testimonials, capabilities, or performance results.
+
+## 5. Detect habitual design
+
+Avoid shipping generic defaults—see [anti-slop](anti-slop.md) for specific patterns to replace. Ask what the screen actually communicates and enables. “It compiles” and “nothing overlaps” do not establish visual quality.
+
+## 6. Close the loop
+
+Batch material corrections, recapture the affected sizes/states, and inspect the new captures (see [visual-verification](visual-verification.md)). Check actual controls as well as screenshots, and run the project's relevant typecheck/lint/test commands.
+
+Report the scope of verification accurately. Do not turn an unavailable browser, failed service call, skipped device, or unresolved finding into a pass.

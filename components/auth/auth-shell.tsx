@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { t } from '@/lib/locales'
 
 type AuthShellProps = {
@@ -14,7 +15,7 @@ const copy = t.auth
 
 export function AuthShell({ eyebrow = copy.brand.name, title, description, children, footer }: AuthShellProps) {
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_oklch(0.96_0.03_262.881),_var(--background)_55%)]">
+    <div className="min-h-screen bg-background">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl items-center px-4 py-10 sm:px-6">
         <div className="grid w-full items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
           <div className="hidden lg:block">
@@ -35,7 +36,7 @@ export function AuthShell({ eyebrow = copy.brand.name, title, description, child
             </p>
             <div className="mt-10 grid max-w-md grid-cols-2 gap-4 text-sm">
               {copy.shell.features.map((feature) => (
-                <div key={feature.title} className="rounded-xl border border-border/70 bg-card/60 p-4 backdrop-blur-sm">
+                <div key={feature.title} className="rounded-xl border border-border bg-card p-4">
                   <p className="font-medium text-foreground">{feature.title}</p>
                   <p className="mt-1 text-muted-foreground">{feature.description}</p>
                 </div>
@@ -44,14 +45,17 @@ export function AuthShell({ eyebrow = copy.brand.name, title, description, child
           </div>
 
           <div className="w-full">
-            <div className="mb-6 flex items-center gap-3 lg:hidden">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
-                {copy.brand.logoText}
-              </span>
-              <span className="text-base font-semibold tracking-tight">{copy.brand.name}</span>
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 lg:hidden">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
+                  {copy.brand.logoText}
+                </span>
+                <span className="text-base font-semibold tracking-tight">{copy.brand.name}</span>
+              </div>
+              <ThemeToggle className="ml-auto" />
             </div>
 
-            <div className="rounded-2xl border border-border/80 bg-card/95 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_rgba(15,23,42,0.06)] backdrop-blur sm:p-8">
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
               <div className="mb-6">
                 <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">{eyebrow}</p>
                 <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-[1.7rem]">

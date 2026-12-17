@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/auth/auth-shell"
 import { Field } from "@/components/auth/field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { useRegisterForm } from "@/hooks/use-register-form"
 import { t } from "@/lib/locales"
 
@@ -36,18 +37,18 @@ export default function RegisterPage() {
           </AuthFeedback>
 
           {showDevToken ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <p className="text-sm font-medium text-amber-950">{copy.register.tokenTitle}</p>
-              <p className="mt-1 text-sm leading-6 text-amber-900">{copy.register.tokenDescription}</p>
-              <code className="mt-3 block break-all rounded-lg border border-amber-200 bg-background px-3 py-2 text-xs text-foreground">
+            <div className="rounded-xl border border-warning-border bg-warning p-4">
+              <p className="text-sm font-medium text-warning-foreground">{copy.register.tokenTitle}</p>
+              <p className="mt-1 text-sm leading-6 text-warning-foreground/90">{copy.register.tokenDescription}</p>
+              <code className="mt-3 block break-all rounded-lg border border-warning-border bg-background px-3 py-2 text-xs text-foreground">
                 {result.verification_token}
               </code>
             </div>
           ) : (
             <div className="rounded-xl border border-border bg-muted/30 p-4">
-              <p className="text-sm font-medium text-foreground">Langkah verifikasi</p>
+              <p className="text-sm font-medium text-foreground">{copy.register.verificationStepTitle}</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Gunakan token verifikasi yang dikirimkan melalui kanal yang tersedia untuk mengaktifkan akun Anda.
+                {copy.register.verificationStepDescription}
               </p>
             </div>
           )}
@@ -146,10 +147,9 @@ export default function RegisterPage() {
           error={formErrors.password}
           hint={!formErrors.password ? copy.register.passwordHint : undefined}
         >
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             placeholder={copy.register.passwordPlaceholder}
             aria-invalid={!!formErrors.password}

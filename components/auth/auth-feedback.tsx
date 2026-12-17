@@ -10,13 +10,13 @@ type AuthFeedbackProps = {
 
 const styles = {
   error: 'border-destructive/20 bg-destructive/5 text-destructive',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+  success: 'border-success-border bg-success text-success-foreground',
   info: 'border-primary/15 bg-primary/5 text-foreground',
 } as const
 
 const titleStyles = {
   error: 'text-destructive',
-  success: 'text-emerald-900',
+  success: 'text-success-foreground',
   info: 'text-foreground',
 } as const
 

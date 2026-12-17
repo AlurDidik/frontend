@@ -16,7 +16,9 @@
     "reference/audit.md",
     "reference/ios.md",
     "reference/craft.md",
-    "reference/overdrive.md"
+    "reference/overdrive.md",
+    "reference/anti-slop.md",
+    "reference/visual-verification.md"
   ],
   "origins": [
     {

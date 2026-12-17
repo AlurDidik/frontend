@@ -6,9 +6,20 @@ import { AuthFeedback } from '@/components/auth/auth-feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authApi, getErrorMessage, type UserSessionItem } from '@/lib/auth-api'
+import { t } from '@/lib/locales'
 import { toast, toastApiError } from '@/lib/toast'
+
+const copy = t.account.sessions
 
 function formatSessionTime(value?: string | null) {
   if (!value) return '—'
@@ -25,6 +36,7 @@ export function SessionsCard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [revokingId, setRevokingId] = useState<string | null>(null)
+  const [confirmSession, setConfirmSession] = useState<UserSessionItem | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -61,10 +73,10 @@ export function SessionsCard() {
     setRevokingId(id)
     try {
       await authApi.revokeSession(id)
-      toast({ variant: 'success', title: 'Sesi dicabut' })
+      toast({ variant: 'success', title: copy.revokeSuccessToast })
       await load()
     } catch (err) {
-      toastApiError(err, 'Gagal mencabut sesi')
+      toastApiError(err, copy.revokeErrorToast)
     } finally {
       setRevokingId(null)
     }
@@ -78,18 +90,18 @@ export function SessionsCard() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <CardTitle className="text-base font-semibold">Sesi Perangkat</CardTitle>
+              <CardTitle className="text-base font-semibold">{copy.title}</CardTitle>
               {!loading && sessions.length > 0 ? (
                 <Badge variant="secondary" className="font-normal">
-                  {activeCount} aktif
+                  {copy.activeCount(activeCount)}
                 </Badge>
               ) : null}
             </div>
-            <CardDescription>Kelola perangkat yang sedang masuk ke akun Anda.</CardDescription>
+            <CardDescription>{copy.description}</CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={load} disabled={loading} className="shrink-0">
             <IconRefresh className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{loading ? 'Memuat...' : 'Muat ulang'}</span>
+            <span>{loading ? copy.loading : copy.refresh}</span>
           </Button>
         </div>
       </CardHeader>
@@ -112,8 +124,8 @@ export function SessionsCard() {
           </div>
         ) : !loading && sessions.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-6">
-            <p className="text-sm font-medium text-foreground">Belum ada sesi tercatat</p>
-            <p className="mt-1 text-sm text-muted-foreground">Sesi login perangkat akan muncul di sini.</p>
+            <p className="text-sm font-medium text-foreground">{copy.emptyTitle}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{copy.emptyDescription}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -131,28 +143,28 @@ export function SessionsCard() {
                       <div className="flex items-center gap-2 min-w-0">
                         <IconDeviceDesktop className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                         <span className="truncate text-sm font-medium text-foreground">
-                          {s.device_info || 'Perangkat tidak diketahui'}
+                          {s.device_info || copy.unknownDevice}
                         </span>
                       </div>
-                      <Badge variant={isRevoked ? 'secondary' : 'outline'} className={isRevoked ? '' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}>
-                        {isRevoked ? 'Dicabut' : 'Aktif'}
+                      <Badge variant={isRevoked ? 'secondary' : 'outline'} className={isRevoked ? '' : 'border-success-border bg-success text-success-foreground'}>
+                        {isRevoked ? copy.statusRevoked : copy.statusActive}
                       </Badge>
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span>IP: <span className="font-mono text-[11px] text-foreground/80">{s.ip_address || '—'}</span></span>
-                      <span>Terakhir aktif: {formatSessionTime(s.last_used_at || s.created_at)}</span>
-                      <span>Dibuat: {formatSessionTime(s.created_at)}</span>
+                      <span>{copy.ipLabel} <span className="font-mono text-[11px] text-foreground/80">{s.ip_address || '—'}</span></span>
+                      <span>{copy.lastActiveLabel} {formatSessionTime(s.last_used_at || s.created_at)}</span>
+                      <span>{copy.createdAtLabel} {formatSessionTime(s.created_at)}</span>
                     </div>
                   </div>
                   {!isRevoked ? (
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => handleRevoke(s.id)}
+                      onClick={() => setConfirmSession(s)}
                       disabled={revokingId === s.id}
                       className="shrink-0 sm:self-center"
                     >
-                      {revokingId === s.id ? 'Mencabut...' : 'Cabut sesi'}
+                      {revokingId === s.id ? copy.revokingButton : copy.revokeButton}
                     </Button>
                   ) : null}
                 </div>
@@ -161,6 +173,48 @@ export function SessionsCard() {
           </div>
         )}
       </CardContent>
+
+      <Dialog
+        open={!!confirmSession}
+        onOpenChange={(open) => {
+          if (!open && !revokingId) setConfirmSession(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{copy.confirmDialog.title}</DialogTitle>
+            <DialogDescription>
+              {copy.confirmDialog.descriptionPrefix}{' '}
+              <span className="font-medium text-foreground">
+                {confirmSession?.device_info || copy.unknownDevice}
+              </span>{' '}
+              {copy.confirmDialog.descriptionMiddle(confirmSession?.ip_address)}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!!revokingId}
+              onClick={() => setConfirmSession(null)}
+            >
+              {copy.confirmDialog.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!!revokingId}
+              onClick={async () => {
+                if (!confirmSession) return
+                await handleRevoke(confirmSession.id)
+                setConfirmSession(null)
+              }}
+            >
+              {revokingId ? copy.confirmDialog.confirming : copy.confirmDialog.confirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }

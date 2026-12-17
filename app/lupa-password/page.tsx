@@ -104,8 +104,8 @@ export default function ForgotPasswordPage() {
               {expiresAt ? <p className="mt-2 text-xs text-muted-foreground">{copy.forgotPassword.tokenExpires(expiresAt)}</p> : null}
             </AuthFeedback>
           ) : (
-            <AuthFeedback variant="info" title="Token reset dikirim">
-              <p>Jika akun ditemukan, token reset dikirim melalui kanal yang dipilih. Masukkan token tersebut di bawah ini.</p>
+            <AuthFeedback variant="info" title={copy.forgotPassword.tokenSentTitle}>
+              <p>{copy.forgotPassword.tokenSentMessage}</p>
               {expiresAt ? <p className="mt-2 text-xs text-muted-foreground">{copy.forgotPassword.tokenExpires(expiresAt)}</p> : null}
             </AuthFeedback>
           )}

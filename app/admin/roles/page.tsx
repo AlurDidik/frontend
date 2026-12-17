@@ -6,7 +6,16 @@ import { Field } from '@/components/auth/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -28,7 +37,10 @@ import {
   type RoleItem,
 } from '@/lib/auth-api'
 import { invalidateMenusCache } from '@/hooks/use-menus'
+import { t } from '@/lib/locales'
 import { toast, toastApiError } from '@/lib/toast'
+
+const copy = t.admin.roles
 
 const AVAILABLE_ROLES = [
   'ADMIN',
@@ -54,6 +66,7 @@ export default function AdminIamPage() {
   const [users, setUsers] = useState<AdminUserItem[]>([])
   const [userSearch, setUserSearch] = useState('')
   const [loadingUsers, setLoadingUsers] = useState(false)
+  const [loadingInitialData, setLoadingInitialData] = useState(true)
 
   // Roles & Permissions tab state
   const [roles, setRoles] = useState<RoleItem[]>([])
@@ -66,7 +79,7 @@ export default function AdminIamPage() {
   const [menuCode, setMenuCode] = useState('')
   const [menuLabel, setMenuLabel] = useState('')
   const [menuPath, setMenuPath] = useState('')
-  const [menuGroup, setMenuGroup] = useState('Umum')
+  const [menuGroup, setMenuGroup] = useState<string>(copy.menus.defaultGroup)
   const [menuParentId, setMenuParentId] = useState('')
   const [editingMenuId, setEditingMenuId] = useState<number | null>(null)
   const [roleMenuTarget, setRoleMenuTarget] = useState('OPERATOR')
@@ -76,13 +89,21 @@ export default function AdminIamPage() {
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([])
   const [loadingAudit, setLoadingAudit] = useState(false)
 
+  // Confirmation dialog state for destructive actions
+  const [confirmTarget, setConfirmTarget] = useState<
+    | { type: 'user'; item: AdminUserItem }
+    | { type: 'menu'; item: MenuItem }
+    | null
+  >(null)
+  const [isDeletingTarget, setIsDeletingTarget] = useState(false)
+
   const loadUsers = useCallback(async (search?: string) => {
     setLoadingUsers(true)
     try {
       const data = await authApi.users({ search: search?.trim() || undefined })
       setUsers(data)
     } catch (err) {
-      toastApiError(err, 'Gagal memuat daftar user')
+      toastApiError(err, copy.users.loadErrorToast)
     } finally {
       setLoadingUsers(false)
     }
@@ -94,7 +115,7 @@ export default function AdminIamPage() {
       setMenus(res)
       invalidateMenusCache()
     } catch (err) {
-      toastApiError(err, 'Gagal memuat menu')
+      toastApiError(err, copy.menus.loadErrorToast)
     }
   }, [])
 
@@ -104,7 +125,7 @@ export default function AdminIamPage() {
       const data = await authApi.auditLogs({ limit: 50 })
       setAuditLogs(data)
     } catch (err) {
-      toastApiError(err, 'Gagal memuat audit log')
+      toastApiError(err, copy.audit.loadErrorToast)
     } finally {
       setLoadingAudit(false)
     }
@@ -132,6 +153,9 @@ export default function AdminIamPage() {
       .catch((err) => {
         if (active) toastApiError(err, 'Gagal memuat data IAM')
       })
+      .finally(() => {
+        if (active) setLoadingInitialData(false)
+      })
     return () => {
       active = false
     }
@@ -139,14 +163,43 @@ export default function AdminIamPage() {
 
   if (isChecking || !session) {
     return (
-      <AppShell title="Kelola Role & IAM" description="Memeriksa sesi pengguna">
-        <div className="px-4 lg:px-6">
-          <Card className="w-full max-w-sm border-border/80">
-            <CardHeader>
-              <CardTitle>Memeriksa sesi...</CardTitle>
-              <CardDescription>AlurDidik</CardDescription>
-            </CardHeader>
-          </Card>
+      <AppShell title={copy.shellTitle} description={t.dashboard.dynamicMenu.checkingDescription}>
+        <div className="space-y-5 px-4 lg:px-6" aria-label={t.dashboard.dynamicMenu.checkingAriaLabel} aria-busy="true">
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <div className="grid gap-5 lg:grid-cols-2">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <Card key={i} className="border-border/80">
+                <CardContent className="space-y-4 p-5">
+                  <Skeleton className="h-6 w-2/5" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-1/3" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </AppShell>
+    )
+  }
+
+  if (loadingInitialData) {
+    return (
+      <AppShell title={copy.loadingShellTitle} description={copy.loadingShellDescription}>
+        <div className="space-y-5 px-4 lg:px-6" aria-label={copy.loadingAriaLabel} aria-busy="true">
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <div className="grid gap-5 lg:grid-cols-2">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <Card key={i} className="border-border/80">
+                <CardContent className="space-y-4 p-5">
+                  <Skeleton className="h-6 w-2/5" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-24 w-full rounded-lg" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </div>
       </AppShell>
     )
@@ -158,7 +211,7 @@ export default function AdminIamPage() {
     setAssignSuccess(null)
     const parsedId = Number(targetUserId)
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
-      setAssignError('User ID harus berupa angka positif.')
+      setAssignError(copy.assignRole.invalidUserId)
       return
     }
     setIsAssigning(true)
@@ -168,12 +221,12 @@ export default function AdminIamPage() {
         role_code: roleCode,
         assigned_by: session.userId,
       })
-      setAssignSuccess(`${res.message} (User #${parsedId} -> ${roleCode})`)
+      setAssignSuccess(copy.assignRole.successMessage(res.message, parsedId, roleCode))
       setTargetUserId('')
-      toast({ variant: 'success', title: 'Role ditetapkan' })
+      toast({ variant: 'success', title: copy.assignRole.successToast })
     } catch (err) {
       setAssignError(getErrorMessage(err))
-      toastApiError(err, 'Gagal menetapkan role')
+      toastApiError(err, copy.assignRole.errorToast)
     } finally {
       setIsAssigning(false)
     }
@@ -182,20 +235,37 @@ export default function AdminIamPage() {
   const onToggleUserStatus = async (u: AdminUserItem, patch: { is_active?: boolean; unlock?: boolean }) => {
     try {
       await authApi.updateUserStatus(u.id, patch)
-      toast({ variant: 'success', title: `Status user @${u.username} diperbarui` })
+      toast({ variant: 'success', title: copy.users.statusUpdatedToast(u.username) })
       await loadUsers(userSearch)
     } catch (err) {
-      toastApiError(err, 'Gagal memperbarui status user')
+      toastApiError(err, copy.users.statusErrorToast)
     }
   }
 
-  const onDeleteUser = async (u: AdminUserItem) => {
+  const onConfirmDelete = async () => {
+    if (!confirmTarget) return
+    setIsDeletingTarget(true)
     try {
-      await authApi.deleteUser(u.id)
-      toast({ variant: 'success', title: `User @${u.username} dihapus (soft delete)` })
-      await loadUsers(userSearch)
+      if (confirmTarget.type === 'user') {
+        const u = confirmTarget.item
+        await authApi.deleteUser(u.id)
+        toast({ variant: 'success', title: copy.users.deleteSuccessToast(u.username) })
+        await loadUsers(userSearch)
+      } else {
+        const m = confirmTarget.item
+        await authApi.deleteMenu(m.id)
+        toast({ variant: 'success', title: copy.menus.deleteSuccessToast(m.code) })
+        if (editingMenuId === m.id) resetMenuForm()
+        await loadMenus()
+      }
+      setConfirmTarget(null)
     } catch (err) {
-      toastApiError(err, 'Gagal menghapus user')
+      toastApiError(
+        err,
+        confirmTarget.type === 'user' ? copy.users.deleteErrorToast : copy.menus.deleteErrorToast
+      )
+    } finally {
+      setIsDeletingTarget(false)
     }
   }
 
@@ -209,9 +279,9 @@ export default function AdminIamPage() {
       .filter(Boolean)
     try {
       await authApi.assignRolePermissions(rid, codes)
-      toast({ variant: 'success', title: 'Permission role diperbarui' })
+      toast({ variant: 'success', title: copy.rolePermissions.successToast })
     } catch (err) {
-      toastApiError(err, 'Gagal memperbarui permission role')
+      toastApiError(err, copy.rolePermissions.errorToast)
     }
   }
 
@@ -220,19 +290,19 @@ export default function AdminIamPage() {
     setMenuCode('')
     setMenuLabel('')
     setMenuPath('')
-    setMenuGroup('Umum')
+    setMenuGroup(copy.menus.defaultGroup)
     setMenuParentId('')
   }
 
   const onUpsertMenu = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!menuLabel.trim() || !menuPath.trim() || (!editingMenuId && !menuCode.trim())) {
-      toast({ variant: 'destructive', title: 'Code (baru), label, dan path menu wajib diisi' })
+      toast({ variant: 'destructive', title: copy.menus.validationRequired })
       return
     }
     const parentId = menuParentId.trim() ? Number(menuParentId) : null
     if (menuParentId.trim() && (!Number.isInteger(parentId) || (parentId as number) <= 0)) {
-      toast({ variant: 'destructive', title: 'Parent ID harus angka positif' })
+      toast({ variant: 'destructive', title: copy.menus.validationParentId })
       return
     }
     try {
@@ -240,25 +310,25 @@ export default function AdminIamPage() {
         await authApi.updateMenu(editingMenuId, {
           label: menuLabel.trim(),
           path: menuPath.trim(),
-          group: menuGroup.trim() || 'Umum',
+          group: menuGroup.trim() || copy.menus.defaultGroup,
           parent_id: parentId,
           clear_parent: parentId === null,
         })
-        toast({ variant: 'success', title: `Menu #${editingMenuId} diperbarui` })
+        toast({ variant: 'success', title: copy.menus.updateSuccessToast(editingMenuId) })
       } else {
         await authApi.upsertMenu({
           code: menuCode.trim(),
           label: menuLabel.trim(),
           path: menuPath.trim(),
-          group: menuGroup.trim() || 'Umum',
+          group: menuGroup.trim() || copy.menus.defaultGroup,
           parent_id: parentId,
         })
-        toast({ variant: 'success', title: `Menu ${menuCode.trim()} disimpan` })
+        toast({ variant: 'success', title: copy.menus.createSuccessToast(menuCode.trim()) })
       }
       resetMenuForm()
       await loadMenus()
     } catch (err) {
-      toastApiError(err, 'Gagal menyimpan menu')
+      toastApiError(err, copy.menus.saveErrorToast)
     }
   }
 
@@ -267,19 +337,8 @@ export default function AdminIamPage() {
     setMenuCode(m.code)
     setMenuLabel(m.label)
     setMenuPath(m.path)
-    setMenuGroup(m.group || 'Umum')
+    setMenuGroup(m.group || copy.menus.defaultGroup)
     setMenuParentId(m.parent_id ? String(m.parent_id) : '')
-  }
-
-  const onDeleteMenu = async (m: MenuItem) => {
-    try {
-      await authApi.deleteMenu(m.id)
-      toast({ variant: 'success', title: `Menu ${m.code} dihapus` })
-      if (editingMenuId === m.id) resetMenuForm()
-      await loadMenus()
-    } catch (err) {
-      toastApiError(err, 'Gagal menghapus menu')
-    }
   }
 
   const onAssignRoleMenus = async (e: React.FormEvent) => {
@@ -290,59 +349,59 @@ export default function AdminIamPage() {
       .filter(Boolean)
     try {
       await authApi.assignRoleMenus({ role_code: roleMenuTarget, menu_codes: codes })
-      toast({ variant: 'success', title: `Menu untuk role ${roleMenuTarget} diperbarui` })
+      toast({ variant: 'success', title: copy.menus.roleMenuSuccessToast(roleMenuTarget) })
       await loadMenus()
     } catch (err) {
-      toastApiError(err, 'Gagal memperbarui menu role')
+      toastApiError(err, copy.menus.roleMenuErrorToast)
     }
   }
 
   return (
-    <AppShell title="Kelola Role & IAM" description="Kelola role, permission, menu, dan audit akses pengguna">
-      <div className="px-4 lg:px-6">
-        <div className="mb-4 space-y-1">
-          <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">Administrasi</p>
-          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Konsol Manajemen Akses &amp; Menu</h2>
+    <AppShell title={copy.shellTitle} description={copy.shellDescription}>
+      <div className="space-y-6 px-4 lg:px-6">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">{copy.eyebrow}</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">{copy.heading}</h2>
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            Atur role, permission, menu navigasi, dan pantau audit log keamanan.
+            {copy.subheading}
           </p>
         </div>
-        <Tabs defaultValue="roles">
-          <TabsList>
-            <TabsTrigger value="roles">Role &amp; Permission</TabsTrigger>
-            <TabsTrigger value="users">Pengguna</TabsTrigger>
-            <TabsTrigger value="menus">Menu</TabsTrigger>
-            <TabsTrigger value="audit">Audit Log</TabsTrigger>
+        <Tabs defaultValue="roles" className="gap-5">
+          <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
+            <TabsTrigger value="roles">{copy.tabs.roles}</TabsTrigger>
+            <TabsTrigger value="users">{copy.tabs.users}</TabsTrigger>
+            <TabsTrigger value="menus">{copy.tabs.menus}</TabsTrigger>
+            <TabsTrigger value="audit">{copy.tabs.audit}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="roles" className="grid gap-6 lg:grid-cols-2">
-            <Card className="border-border/80 shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg">Tetapkan Role ke Pengguna</CardTitle>
+            <Card className="flex flex-col border-border/80 shadow-sm">
+              <CardHeader className="border-b border-border/60 pb-4">
+                <CardTitle className="text-lg">{copy.assignRole.title}</CardTitle>
                 <CardDescription>
-                  <code>POST /api/v1/auth/roles/assign</code>
+                  {copy.assignRole.description}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <form onSubmit={onAssignRole} className="space-y-4" noValidate>
+              <CardContent className="flex-1 pt-5">
+                <form onSubmit={onAssignRole} className="flex h-full flex-col gap-4" noValidate>
                   {assignError ? <AuthFeedback variant="error">{assignError}</AuthFeedback> : null}
                   {assignSuccess ? <AuthFeedback variant="success">{assignSuccess}</AuthFeedback> : null}
-                  <Field label="User ID Target" htmlFor="targetUserId">
+                  <Field label={copy.assignRole.userIdLabel} htmlFor="targetUserId">
                     <Input
                       id="targetUserId"
                       type="number"
                       min={1}
                       value={targetUserId}
                       onChange={(e) => setTargetUserId(e.target.value)}
-                      placeholder="Contoh: 12"
+                      placeholder={copy.assignRole.userIdPlaceholder}
                     />
                   </Field>
-                  <Field label="Role" htmlFor="roleCode">
+                  <Field label={copy.assignRole.roleLabel} htmlFor="roleCode">
                     <select
                       id="roleCode"
                       value={roleCode}
                       onChange={(e) => setRoleCode(e.target.value)}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {AVAILABLE_ROLES.map((code) => (
                         <option key={code} value={code}>
@@ -351,28 +410,28 @@ export default function AdminIamPage() {
                       ))}
                     </select>
                   </Field>
-                  <Button type="submit" className="w-full" disabled={isAssigning}>
-                    {isAssigning ? 'Menetapkan...' : 'Tetapkan Role'}
+                  <Button type="submit" className="mt-auto w-full" disabled={isAssigning}>
+                    {isAssigning ? copy.assignRole.submitting : copy.assignRole.submit}
                   </Button>
                 </form>
               </CardContent>
             </Card>
 
-            <Card className="border-border/80 shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg">Atur Permission Role</CardTitle>
+            <Card className="flex flex-col border-border/80 shadow-sm">
+              <CardHeader className="border-b border-border/60 pb-4">
+                <CardTitle className="text-lg">{copy.rolePermissions.title}</CardTitle>
                 <CardDescription>
-                  <code>POST /api/v1/auth/roles/&#123;id&#125;/permissions</code> ({roles.length} role, {permissions.length} permission)
+                  {copy.rolePermissions.description(roles.length, permissions.length)}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <form onSubmit={onAssignRolePerms} className="space-y-4">
-                  <Field label="Pilih Role" htmlFor="permRoleId">
+              <CardContent className="flex-1 pt-5">
+                <form onSubmit={onAssignRolePerms} className="flex h-full flex-col gap-4">
+                  <Field label={copy.rolePermissions.selectRoleLabel} htmlFor="permRoleId">
                     <select
                       id="permRoleId"
                       value={selectedRoleId}
                       onChange={(e) => setSelectedRoleId(e.target.value)}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {roles.map((r) => (
                         <option key={r.id} value={String(r.id)}>
@@ -382,18 +441,18 @@ export default function AdminIamPage() {
                     </select>
                   </Field>
                   <Field
-                    label="Permission Codes (pisahkan dengan koma)"
+                    label={copy.rolePermissions.permCodesLabel}
                     htmlFor="permCodes"
                   >
                     <Input
                       id="permCodes"
                       value={permCodesInput}
                       onChange={(e) => setPermCodesInput(e.target.value)}
-                      placeholder="contoh: users.read,admissions.verify"
+                      placeholder={copy.rolePermissions.permCodesPlaceholder}
                     />
                   </Field>
-                  <Button type="submit" variant="outline" className="w-full">
-                    Simpan Permission Role
+                  <Button type="submit" variant="outline" className="mt-auto w-full">
+                    {copy.rolePermissions.submit}
                   </Button>
                 </form>
               </CardContent>
@@ -405,72 +464,120 @@ export default function AdminIamPage() {
               <CardHeader>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <CardTitle className="text-lg">Daftar Pengguna</CardTitle>
+                    <CardTitle className="text-lg">{copy.users.title}</CardTitle>
                     <CardDescription>
-                      <code>GET /api/v1/auth/users</code>
+                      {copy.users.description}
                     </CardDescription>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex w-full gap-2 sm:w-auto">
                     <Input
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
-                      placeholder="Cari username / nama..."
-                      className="h-9 w-56"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void loadUsers(userSearch)
+                        }
+                      }}
+                      placeholder={copy.users.searchPlaceholder}
+                      aria-label={copy.users.searchAriaLabel}
+                      className="h-9 w-full sm:w-56"
                     />
                     <Button variant="outline" size="sm" onClick={() => loadUsers(userSearch)} disabled={loadingUsers}>
-                      Cari
+                      {loadingUsers ? copy.users.searchingButton : copy.users.searchButton}
                     </Button>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>ID</TableHead>
-                      <TableHead>Username</TableHead>
-                      <TableHead>Nama</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Aksi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {users.map((u) => (
-                      <TableRow key={u.id}>
-                        <TableCell>{u.id}</TableCell>
-                        <TableCell className="font-mono text-xs">{u.username}</TableCell>
-                        <TableCell>{u.full_name}</TableCell>
-                        <TableCell className="space-x-1">
-                          <Badge variant={u.is_active ? 'default' : 'secondary'}>
-                            {u.is_active ? 'Aktif' : 'Nonaktif'}
-                          </Badge>
-                          {u.locked_until ? <Badge variant="destructive">Terkunci</Badge> : null}
-                        </TableCell>
-                        <TableCell className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onToggleUserStatus(u, { is_active: !u.is_active })}
-                          >
-                            {u.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                          </Button>
-                          {u.locked_until ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => onToggleUserStatus(u, { unlock: true })}
-                            >
-                              Buka Kunci
-                            </Button>
-                          ) : null}
-                          <Button size="sm" variant="destructive" onClick={() => onDeleteUser(u)}>
-                            Hapus
-                          </Button>
-                        </TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{copy.users.columns.id}</TableHead>
+                        <TableHead>{copy.users.columns.username}</TableHead>
+                        <TableHead>{copy.users.columns.name}</TableHead>
+                        <TableHead>{copy.users.columns.status}</TableHead>
+                        <TableHead>{copy.users.columns.actions}</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {loadingUsers ? (
+                        Array.from({ length: 4 }).map((_, i) => (
+                          <TableRow key={`user-skel-${i}`}>
+                            <TableCell><Skeleton className="h-4 w-8" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-36" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                            <TableCell><Skeleton className="h-8 w-32" /></TableCell>
+                          </TableRow>
+                        ))
+                      ) : users.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                            {userSearch.trim() ? (
+                              <div className="space-y-2">
+                                <p>{copy.users.emptySearch(userSearch.trim())}</p>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setUserSearch('')
+                                    void loadUsers('')
+                                  }}
+                                >
+                                  {copy.users.resetSearch}
+                                </Button>
+                              </div>
+                            ) : (
+                              copy.users.emptyList
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        users.map((u) => (
+                          <TableRow key={u.id}>
+                            <TableCell className="tabular-nums">{u.id}</TableCell>
+                            <TableCell className="font-mono text-xs">{u.username}</TableCell>
+                            <TableCell>{u.full_name}</TableCell>
+                            <TableCell className="space-x-1">
+                              <Badge variant={u.is_active ? 'default' : 'secondary'}>
+                                {u.is_active ? copy.users.statusActive : copy.users.statusInactive}
+                              </Badge>
+                              {u.locked_until ? <Badge variant="destructive">{copy.users.statusLocked}</Badge> : null}
+                            </TableCell>
+                            <TableCell className="flex flex-wrap gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => onToggleUserStatus(u, { is_active: !u.is_active })}
+                              >
+                                {u.is_active ? copy.users.deactivate : copy.users.activate}
+                              </Button>
+                              {u.locked_until ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => onToggleUserStatus(u, { unlock: true })}
+                                >
+                                  {copy.users.unlock}
+                                </Button>
+                              ) : null}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => setConfirmTarget({ type: 'user', item: u })}
+                              >
+                                {copy.users.delete}
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -478,31 +585,31 @@ export default function AdminIamPage() {
           <TabsContent value="menus" className="grid gap-6 lg:grid-cols-2">
             <Card className="border-border/80 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">{editingMenuId ? `Ubah Menu #${editingMenuId}` : 'Tambah / Ubah Menu'}</CardTitle>
+                <CardTitle className="text-lg">{editingMenuId ? copy.menus.editTitle(editingMenuId) : copy.menus.createTitle}</CardTitle>
                 <CardDescription>
-                  <code>{editingMenuId ? 'PATCH /api/v1/auth/menus/{id}' : 'POST /api/v1/auth/menus'}</code> (Admin only)
+                  {editingMenuId ? copy.menus.editDescription : copy.menus.createDescription}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={onUpsertMenu} className="space-y-3">
-                  <Field label="Code" htmlFor="menuCode">
-                    <Input id="menuCode" value={menuCode} onChange={(e) => setMenuCode(e.target.value)} placeholder="ppdb" disabled={!!editingMenuId} />
+                  <Field label={copy.menus.codeLabel} htmlFor="menuCode">
+                    <Input id="menuCode" value={menuCode} onChange={(e) => setMenuCode(e.target.value)} placeholder={copy.menus.codePlaceholder} disabled={!!editingMenuId} />
                   </Field>
-                  <Field label="Label" htmlFor="menuLabel">
-                    <Input id="menuLabel" value={menuLabel} onChange={(e) => setMenuLabel(e.target.value)} placeholder="Penerimaan Siswa" />
+                  <Field label={copy.menus.labelLabel} htmlFor="menuLabel">
+                    <Input id="menuLabel" value={menuLabel} onChange={(e) => setMenuLabel(e.target.value)} placeholder={copy.menus.labelPlaceholder} />
                   </Field>
-                  <Field label="Path" htmlFor="menuPath">
-                    <Input id="menuPath" value={menuPath} onChange={(e) => setMenuPath(e.target.value)} placeholder="/ppdb" />
+                  <Field label={copy.menus.pathLabel} htmlFor="menuPath">
+                    <Input id="menuPath" value={menuPath} onChange={(e) => setMenuPath(e.target.value)} placeholder={copy.menus.pathPlaceholder} />
                   </Field>
-                  <Field label="Group" htmlFor="menuGroup">
-                    <Input id="menuGroup" value={menuGroup} onChange={(e) => setMenuGroup(e.target.value)} placeholder="Akademik" />
+                  <Field label={copy.menus.groupLabel} htmlFor="menuGroup">
+                    <Input id="menuGroup" value={menuGroup} onChange={(e) => setMenuGroup(e.target.value)} placeholder={copy.menus.groupPlaceholder} />
                   </Field>
-                  <Field label="Parent ID (opsional)" htmlFor="menuParentId">
-                    <Input id="menuParentId" type="number" min={1} value={menuParentId} onChange={(e) => setMenuParentId(e.target.value)} placeholder="Kosongkan untuk menu root" />
+                  <Field label={copy.menus.parentIdLabel} htmlFor="menuParentId">
+                    <Input id="menuParentId" type="number" min={1} value={menuParentId} onChange={(e) => setMenuParentId(e.target.value)} placeholder={copy.menus.parentIdPlaceholder} />
                   </Field>
                   <div className="flex gap-2">
-                    <Button type="submit" className="flex-1">{editingMenuId ? 'Perbarui Menu' : 'Simpan Menu'}</Button>
-                    {editingMenuId ? <Button type="button" variant="ghost" onClick={resetMenuForm}>Batal</Button> : null}
+                    <Button type="submit" className="flex-1">{editingMenuId ? copy.menus.updateSubmit : copy.menus.createSubmit}</Button>
+                    {editingMenuId ? <Button type="button" variant="ghost" onClick={resetMenuForm}>{copy.menus.cancelEdit}</Button> : null}
                   </div>
                 </form>
               </CardContent>
@@ -510,14 +617,14 @@ export default function AdminIamPage() {
 
             <Card className="border-border/80 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">Menu per Role ({menus.length} root)</CardTitle>
+                <CardTitle className="text-lg">{copy.menus.roleMenusTitle(menus.length)}</CardTitle>
                 <CardDescription>
-                  <code>POST /api/v1/auth/roles/menus</code>
+                  {copy.menus.roleMenusDescription}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <form onSubmit={onAssignRoleMenus} className="space-y-3">
-                  <Field label="Role" htmlFor="roleMenuTarget">
+                  <Field label={copy.menus.roleMenuTargetLabel} htmlFor="roleMenuTarget">
                     <select
                       id="roleMenuTarget"
                       value={roleMenuTarget}
@@ -531,7 +638,7 @@ export default function AdminIamPage() {
                       ))}
                     </select>
                   </Field>
-                  <Field label="Menu Codes (pisahkan dengan koma)" htmlFor="roleMenuCodes">
+                  <Field label={copy.menus.roleMenuCodesLabel} htmlFor="roleMenuCodes">
                     <Input
                       id="roleMenuCodes"
                       value={roleMenuCodes}
@@ -539,7 +646,7 @@ export default function AdminIamPage() {
                     />
                   </Field>
                   <Button type="submit" variant="outline" className="w-full">
-                    Simpan Menu Role
+                    {copy.menus.roleMenuSubmit}
                   </Button>
                 </form>
                 <div className="space-y-2 pt-2">
@@ -547,15 +654,22 @@ export default function AdminIamPage() {
                     <div key={m.id} className="flex items-center justify-between gap-2 rounded-md border border-border/70 px-3 py-2">
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">{m.label} <span className="text-muted-foreground font-normal">({m.code})</span></p>
-                        <p className="text-xs text-muted-foreground truncate">{m.path}{m.children?.length ? ` · ${m.children.length} submenu` : ''}</p>
+                        <p className="text-xs text-muted-foreground truncate">{m.path}{m.children?.length ? ` · ${copy.menus.submenuCount(m.children.length)}` : ''}</p>
                       </div>
                       <div className="flex gap-1 shrink-0">
-                        <Button size="sm" variant="outline" onClick={() => onEditMenu(m)}>Edit</Button>
-                        <Button size="sm" variant="destructive" onClick={() => onDeleteMenu(m)}>Hapus</Button>
+                        <Button size="sm" variant="outline" onClick={() => onEditMenu(m)}>{copy.menus.editButton}</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setConfirmTarget({ type: 'menu', item: m })}
+                        >
+                          {copy.menus.deleteButton}
+                        </Button>
                       </div>
                     </div>
                   ))}
-                  {menus.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada menu.</p> : null}
+                  {menus.length === 0 ? <p className="text-sm text-muted-foreground">{copy.menus.emptyList}</p> : null}
                 </div>
               </CardContent>
             </Card>
@@ -564,50 +678,105 @@ export default function AdminIamPage() {
           <TabsContent value="audit">
             <Card className="border-border/80 shadow-sm">
               <CardHeader>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div>
-                    <CardTitle className="text-lg">Audit Log Keamanan</CardTitle>
+                    <CardTitle className="text-lg">{copy.audit.title}</CardTitle>
                     <CardDescription>
-                      <code>GET /api/v1/auth/audit-logs</code>
+                      {copy.audit.description}
                     </CardDescription>
                   </div>
                   <Button variant="outline" size="sm" onClick={loadAuditLogs} disabled={loadingAudit}>
-                    {loadingAudit ? 'Memuat...' : 'Muat Ulang'}
+                    {loadingAudit ? copy.audit.loading : copy.audit.reload}
                   </Button>
                 </div>
               </CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Waktu</TableHead>
-                      <TableHead>User ID</TableHead>
-                      <TableHead>Event</TableHead>
-                      <TableHead>IP</TableHead>
-                      <TableHead>User Agent</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {auditLogs.map((log) => (
-                      <TableRow key={log.id}>
-                        <TableCell className="text-xs text-muted-foreground">{log.created_at}</TableCell>
-                        <TableCell>{log.user_id ?? '—'}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{log.event_type}</Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">{log.ip_address || '—'}</TableCell>
-                        <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
-                          {log.user_agent || '—'}
-                        </TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{copy.audit.columns.time}</TableHead>
+                        <TableHead>{copy.audit.columns.userId}</TableHead>
+                        <TableHead>{copy.audit.columns.event}</TableHead>
+                        <TableHead>{copy.audit.columns.ip}</TableHead>
+                        <TableHead>{copy.audit.columns.userAgent}</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {loadingAudit ? (
+                        Array.from({ length: 4 }).map((_, i) => (
+                          <TableRow key={`audit-skel-${i}`}>
+                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-10" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-44" /></TableCell>
+                          </TableRow>
+                        ))
+                      ) : auditLogs.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                            {copy.audit.emptyList}
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        auditLogs.map((log) => (
+                          <TableRow key={log.id}>
+                            <TableCell className="text-xs tabular-nums text-muted-foreground">{log.created_at}</TableCell>
+                            <TableCell className="tabular-nums">{log.user_id ?? '—'}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{log.event_type}</Badge>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">{log.ip_address || '—'}</TableCell>
+                            <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
+                              {log.user_agent || '—'}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={!!confirmTarget} onOpenChange={(open) => { if (!open && !isDeletingTarget) setConfirmTarget(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {confirmTarget?.type === 'user' ? copy.confirmDialog.deleteUserTitle : copy.confirmDialog.deleteMenuTitle}
+            </DialogTitle>
+            <DialogDescription>
+              {confirmTarget?.type === 'user'
+                ? copy.confirmDialog.deleteUserDescription(confirmTarget.item.username)
+                : confirmTarget?.type === 'menu'
+                  ? copy.confirmDialog.deleteMenuDescription(confirmTarget.item.label, confirmTarget.item.code)
+                  : null}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeletingTarget}
+              onClick={() => setConfirmTarget(null)}
+            >
+              {copy.confirmDialog.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isDeletingTarget}
+              onClick={onConfirmDelete}
+            >
+              {isDeletingTarget ? copy.confirmDialog.confirming : copy.confirmDialog.confirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   )
 }

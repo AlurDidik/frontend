@@ -18,11 +18,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useSessionGuard } from "@/hooks/use-session-guard"
 import { useMenus } from "@/hooks/use-menus"
 import { authApi, getErrorMessage, type MeResponse } from "@/lib/auth-api"
+import { t } from "@/lib/locales"
+
+const copy = t.dashboard.content
 
 type LoadState = "loading" | "ready" | "error"
 
 function getGreetingName(sessionName?: string | null, me?: MeResponse | null) {
-  return me?.full_name || sessionName || me?.username || "Pengguna"
+  return me?.full_name || sessionName || me?.username || copy.defaultUserName
 }
 
 function StatItem({
@@ -45,7 +48,7 @@ function StatItem({
         <span>{label}</span>
       </div>
       <div className="mt-2 min-h-7">
-        {loading ? <Skeleton className="h-7 w-24" /> : <div className="text-xl font-semibold tracking-tight text-foreground">{value}</div>}
+        {loading ? <Skeleton className="h-7 w-24" /> : <div className="text-xl font-semibold tracking-tight tabular-nums text-foreground">{value}</div>}
       </div>
       {detail ? (
         <div className="mt-1.5 min-h-5 text-sm text-muted-foreground">
@@ -72,7 +75,7 @@ export function DashboardContent() {
     const walk = (items: typeof menus) => {
       for (const m of items) {
         if (m.path && m.path !== "/dashboard" && m.is_active !== false) {
-          out.push({ code: m.code, label: m.label, path: m.path, group: m.group || "Menu" })
+          out.push({ code: m.code, label: m.label, path: m.path, group: m.group || copy.defaultMenuGroup })
         }
         if (m.children?.length) walk(m.children)
       }
@@ -135,7 +138,7 @@ export function DashboardContent() {
 
   if (isChecking) {
     return (
-      <div className="space-y-5 px-4 lg:px-6" aria-label="Memuat dashboard" aria-busy="true">
+      <div className="space-y-5 px-4 lg:px-6" aria-label={copy.checkingAriaLabel} aria-busy="true">
         <div className="space-y-2">
           <Skeleton className="h-7 w-56" />
           <Skeleton className="h-4 w-80 max-w-full" />
@@ -171,7 +174,7 @@ export function DashboardContent() {
     return (
       <div className="px-4 lg:px-6">
         <Card className="border-border/80">
-          <CardContent className="py-10 text-sm text-muted-foreground">Mengarahkan ke halaman masuk...</CardContent>
+          <CardContent className="py-10 text-sm text-muted-foreground">{copy.redirectingToLogin}</CardContent>
         </Card>
       </div>
     )
@@ -187,37 +190,37 @@ export function DashboardContent() {
     <div className="flex flex-col gap-5 px-4 lg:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <p className="text-xs font-semibold tracking-[0.16em] uppercase text-primary">Ringkasan</p>
-          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Selamat datang, {name}</h2>
+          <p className="text-xs font-semibold tracking-[0.16em] uppercase text-primary">{copy.eyebrow}</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">{copy.welcome(name)}</h2>
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            Pantau akses akun dan masuk ke modul yang tersedia untuk peran Anda.
+            {copy.subtitle}
           </p>
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="inline-flex size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-          <span>Sesi aktif</span>
+          <span className="inline-flex size-2 rounded-full bg-success-foreground" aria-hidden="true" />
+          <span>{copy.sessionActive}</span>
           {session.username ? <span className="text-muted-foreground/60">•</span> : null}
           {session.username ? <span className="font-medium text-foreground/80">{session.username}</span> : null}
         </div>
       </div>
 
       {error ? (
-        <AuthFeedback variant="error" title="Gagal memuat data dashboard">
+        <AuthFeedback variant="error" title={copy.dashboardErrorTitle}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>{error}</span>
             <Button variant="outline" size="sm" onClick={handleRetry}>
-              Coba lagi
+              {copy.retry}
             </Button>
           </div>
         </AuthFeedback>
       ) : null}
 
       {!error && menuLoadError ? (
-        <AuthFeedback variant="error" title="Gagal memuat menu">
+        <AuthFeedback variant="error" title={copy.menusErrorTitle}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>{menuLoadError}</span>
             <Button variant="outline" size="sm" onClick={reloadMenus}>
-              Muat ulang menu
+              {copy.reloadMenus}
             </Button>
           </div>
         </AuthFeedback>
@@ -227,16 +230,16 @@ export function DashboardContent() {
         <div className="grid divide-y divide-border/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4 xl:divide-y-0">
           <StatItem
             icon={<IconUser className="size-4" />}
-            label="Akun"
+            label={copy.stats.accountLabel}
             loading={isLoading}
             value={name}
             detail={<span className="block truncate">{identity}</span>}
           />
           <StatItem
             icon={<IconShieldCheck className="size-4" />}
-            label="Peran aktif"
+            label={copy.stats.activeRolesLabel}
             loading={isLoading && roleCodes.length === 0 && !me}
-            value={roleCodes.length > 0 ? `${roleCodes.length} peran` : "Belum ada"}
+            value={roleCodes.length > 0 ? copy.stats.activeRolesCount(roleCodes.length) : copy.stats.noRolesValue}
             detail={
               roleCodes.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
@@ -246,38 +249,38 @@ export function DashboardContent() {
                     </Badge>
                   ))}
                   {roleCodes.length > 3 ? (
-                    <span className="text-xs text-muted-foreground">+{roleCodes.length - 3} lainnya</span>
+                    <span className="text-xs text-muted-foreground">{copy.stats.moreRoles(roleCodes.length - 3)}</span>
                   ) : null}
                 </div>
               ) : (
-                "Hubungi admin untuk penetapan peran."
+                copy.stats.noRolesDetail
               )
             }
           />
           <StatItem
             icon={<IconClipboardList className="size-4" />}
-            label="Izin akses"
+            label={copy.stats.permissionsLabel}
             loading={isLoading && permissionCount === null}
             value={permissionCount ?? "—"}
             detail={
               permissionCount === 0
-                ? "Belum ada izin aktif."
+                ? copy.stats.noPermissionsDetail
                 : permissionCount !== null
-                  ? "Permission aktif untuk akun ini."
-                  : "Detail izin belum tersedia."
+                  ? copy.stats.activePermissionsDetail
+                  : copy.stats.unavailablePermissionsDetail
             }
           />
           <StatItem
             icon={<IconCalendarEvent className="size-4" />}
-            label="Status akun"
+            label={copy.stats.accountStatusLabel}
             loading={false}
-            value={me?.is_active === false ? "Nonaktif" : "Aktif"}
+            value={me?.is_active === false ? copy.stats.statusInactive : copy.stats.statusActive}
             detail={
               me
                 ? me.is_verified
-                  ? "Akun terverifikasi."
-                  : "Akun belum terverifikasi."
-                : "Status sinkron dengan sesi masuk."
+                  ? copy.stats.verifiedDetail
+                  : copy.stats.unverifiedDetail
+                : copy.stats.sessionSyncDetail
             }
           />
         </div>
@@ -288,12 +291,12 @@ export function DashboardContent() {
           <CardHeader className="border-b border-border/60 pb-4">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <CardTitle className="text-base font-semibold">Akses cepat</CardTitle>
-                <CardDescription>Modul yang tersedia untuk akun Anda.</CardDescription>
+                <CardTitle className="text-base font-semibold">{copy.quickAccess.title}</CardTitle>
+                <CardDescription>{copy.quickAccess.description}</CardDescription>
               </div>
               {!isLoading && quickMenus.length > 0 ? (
                 <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
-                  {quickMenus.length} menu
+                  {copy.quickAccess.menuCount(quickMenus.length)}
                 </span>
               ) : null}
             </div>
@@ -326,12 +329,12 @@ export function DashboardContent() {
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-6">
-                <p className="font-medium text-foreground">Belum ada modul yang ditugaskan</p>
+                <p className="font-medium text-foreground">{copy.quickAccess.emptyTitle}</p>
                 <p className="mt-1 max-w-md text-sm leading-6 text-muted-foreground">
-                  Menu akan muncul sesuai peran Anda. Untuk sementara, Anda bisa mengelola keamanan akun.
+                  {copy.quickAccess.emptyDescription}
                 </p>
                 <Button asChild className="mt-4" size="sm">
-                  <Link href="/akun">Buka pengaturan akun</Link>
+                  <Link href="/akun">{copy.quickAccess.emptyCta}</Link>
                 </Button>
               </div>
             )}
@@ -340,37 +343,37 @@ export function DashboardContent() {
 
         <Card className="border-border/80 shadow-sm">
           <CardHeader className="border-b border-border/60 pb-4">
-            <CardTitle className="text-base font-semibold">Langkah berikutnya</CardTitle>
-            <CardDescription>Tindakan yang bisa dilakukan sekarang.</CardDescription>
+            <CardTitle className="text-base font-semibold">{copy.nextSteps.title}</CardTitle>
+            <CardDescription>{copy.nextSteps.description}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-border/60">
               <div className="flex items-start justify-between gap-4 px-6 py-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">Periksa keamanan akun</p>
+                  <p className="text-sm font-medium text-foreground">{copy.nextSteps.securityTitle}</p>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Pastikan kata sandi kuat dan tinjau sesi perangkat aktif.
+                    {copy.nextSteps.securityDescription}
                   </p>
                 </div>
                 <Button asChild variant="outline" size="sm" className="shrink-0">
-                  <Link href="/akun">Kelola akun</Link>
+                  <Link href="/akun">{copy.nextSteps.securityCta}</Link>
                 </Button>
               </div>
               <div className="flex items-start justify-between gap-4 px-6 py-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">Akses belum sesuai?</p>
+                  <p className="text-sm font-medium text-foreground">{copy.nextSteps.accessTitle}</p>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Hubungi admin sekolah untuk penyesuaian peran atau menu.
+                    {copy.nextSteps.accessDescription}
                   </p>
                 </div>
                 <Button asChild variant="ghost" size="sm" className="shrink-0">
-                  <Link href="/">Beranda</Link>
+                  <Link href="/">{copy.nextSteps.accessCta}</Link>
                 </Button>
               </div>
               {me?.must_change_password ? (
                 <div className="px-6 py-4">
-                  <AuthFeedback variant="info" title="Perlu tindakan">
-                    Akun Anda diminta mengganti kata sandi. Buka pengaturan akun untuk memperbarui kata sandi.
+                  <AuthFeedback variant="info" title={copy.nextSteps.mustChangePasswordTitle}>
+                    {copy.nextSteps.mustChangePasswordDescription}
                   </AuthFeedback>
                 </div>
               ) : null}

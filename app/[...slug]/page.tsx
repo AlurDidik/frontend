@@ -3,8 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Suspense } from 'react'
-import { IconArrowLeft } from '@tabler/icons-react'
-import { Construction } from 'lucide-react'
+import { IconArrowLeft, IconTool } from '@tabler/icons-react'
 
 import { AppShell } from '@/components/layout/app-shell'
 import { Badge } from '@/components/ui/badge'
@@ -13,8 +12,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMenus, flattenMenuItems } from '@/hooks/use-menus'
 import { useSessionGuard } from '@/hooks/use-session-guard'
+import { t } from '@/lib/locales'
 import { MENU_MODULES } from '@/lib/menu-modules'
 import { normalizeAppPath } from '@/lib/menu-routes'
+
+const copy = t.dashboard.dynamicMenu
 
 function DynamicMenuPageContent() {
   const pathname = usePathname()
@@ -28,8 +30,8 @@ function DynamicMenuPageContent() {
 
   if (isChecking || !session) {
     return (
-      <AppShell title="Memuat halaman" description="Memeriksa sesi pengguna">
-        <div className="space-y-5 px-4 lg:px-6" aria-label="Memeriksa sesi" aria-busy="true">
+      <AppShell title={copy.checkingTitle} description={copy.checkingDescription}>
+        <div className="space-y-5 px-4 lg:px-6" aria-label={copy.checkingAriaLabel} aria-busy="true">
           <div className="space-y-2">
             <Skeleton className="h-7 w-48" />
             <Skeleton className="h-4 w-72 max-w-full" />
@@ -52,8 +54,8 @@ function DynamicMenuPageContent() {
 
   if (status === 'loading' || status === 'idle') {
     return (
-      <AppShell title="Memuat menu..." description="Menyiapkan halaman">
-        <div className="space-y-5 px-4 lg:px-6" aria-label="Memuat menu" aria-busy="true">
+      <AppShell title={copy.loadingTitle} description={copy.loadingDescription}>
+        <div className="space-y-5 px-4 lg:px-6" aria-label={copy.loadingAriaLabel} aria-busy="true">
           <div className="space-y-2">
             <Skeleton className="h-7 w-48" />
             <Skeleton className="h-4 w-72 max-w-full" />
@@ -80,13 +82,13 @@ function DynamicMenuPageContent() {
         <div className="px-4 lg:px-6">
           <Card className="max-w-lg border-border/80">
             <CardHeader>
-              <CardTitle className="text-base">Menu tidak dapat dimuat</CardTitle>
+              <CardTitle className="text-base">{copy.errorTitle}</CardTitle>
               <CardDescription>{error}</CardDescription>
             </CardHeader>
             <CardContent className="flex gap-2">
-              <Button size="sm" onClick={reload}>Coba lagi</Button>
+              <Button size="sm" onClick={reload}>{copy.retry}</Button>
               <Button size="sm" variant="outline" asChild>
-                <Link href="/dashboard">Ke dashboard</Link>
+                <Link href="/dashboard">{copy.toDashboard}</Link>
               </Button>
             </CardContent>
           </Card>
@@ -97,7 +99,7 @@ function DynamicMenuPageContent() {
 
   if (menu && Module) {
     return (
-      <AppShell title={menu.label} description={`Modul ${menu.label}`}>
+      <AppShell title={menu.label} description={copy.moduleDescription(menu.label)}>
         <Module />
       </AppShell>
     )
@@ -105,23 +107,23 @@ function DynamicMenuPageContent() {
 
   if (menu && !Module) {
     return (
-      <AppShell title={menu.label} description="Modul ini sudah terdaftar di menu, tetapi halamannya belum tersedia.">
+      <AppShell title={menu.label} description={copy.notImplementedShellDescription}>
         <div className="px-4 lg:px-6">
           <Card className="max-w-2xl border-border/80 shadow-sm">
             <CardHeader className="space-y-3">
               <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Construction className="size-5" aria-hidden="true" />
+                <IconTool className="size-5" aria-hidden="true" />
               </div>
               <div className="space-y-1">
-                <CardTitle className="text-lg">Modul belum tersedia</CardTitle>
+                <CardTitle className="text-lg">{copy.notImplementedTitle}</CardTitle>
                 <CardDescription>
-                  Menu ini sudah ada di sistem dan dapat diakses oleh peran Anda, tetapi tampilan frontend-nya belum diimplementasikan.
+                  {copy.notImplementedDescription}
                 </CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-2 text-sm">
-                <Badge variant="secondary">Code: {menu.code}</Badge>
+                <Badge variant="secondary">{copy.codePrefix(menu.code)}</Badge>
                 <Badge variant="outline" className="font-mono text-[11px]">{menu.path}</Badge>
                 {menu.group ? <Badge variant="outline">{menu.group}</Badge> : null}
               </div>
@@ -129,7 +131,7 @@ function DynamicMenuPageContent() {
                 <Button asChild size="sm">
                   <Link href="/dashboard">
                     <IconArrowLeft className="size-4" />
-                    <span>Kembali ke dashboard</span>
+                    <span>{copy.backToDashboard}</span>
                   </Link>
                 </Button>
               </div>
@@ -141,18 +143,18 @@ function DynamicMenuPageContent() {
   }
 
   return (
-    <AppShell title="Halaman tidak ditemukan" description="Route tidak terdaftar pada menu Anda.">
+    <AppShell title={copy.notFoundTitle} description={copy.notFoundShellDescription}>
       <div className="px-4 lg:px-6">
         <Card className="max-w-xl border-border/80">
           <CardHeader>
-            <CardTitle className="text-lg">Halaman tidak ditemukan</CardTitle>
+            <CardTitle className="text-lg">{copy.notFoundTitle}</CardTitle>
             <CardDescription>
-              <span className="font-mono text-xs">{normalizedPath}</span> tidak tersedia atau tidak terdaftar di menu akses Anda.
+              <span className="font-mono text-xs">{normalizedPath}</span> {copy.notFoundSuffix}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild size="sm">
-              <Link href="/dashboard">Ke dashboard</Link>
+              <Link href="/dashboard">{copy.toDashboard}</Link>
             </Button>
           </CardContent>
         </Card>
