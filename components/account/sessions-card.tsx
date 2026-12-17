@@ -6,14 +6,7 @@ import { AuthFeedback } from '@/components/auth/auth-feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authApi, getErrorMessage, type UserSessionItem } from '@/lib/auth-api'
 import { t } from '@/lib/locales'
@@ -174,47 +167,31 @@ export function SessionsCard() {
         )}
       </CardContent>
 
-      <Dialog
+      <ConfirmDialog
         open={!!confirmSession}
         onOpenChange={(open) => {
-          if (!open && !revokingId) setConfirmSession(null)
+          if (!open) setConfirmSession(null)
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{copy.confirmDialog.title}</DialogTitle>
-            <DialogDescription>
-              {copy.confirmDialog.descriptionPrefix}{' '}
-              <span className="font-medium text-foreground">
-                {confirmSession?.device_info || copy.unknownDevice}
-              </span>{' '}
-              {copy.confirmDialog.descriptionMiddle(confirmSession?.ip_address)}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!!revokingId}
-              onClick={() => setConfirmSession(null)}
-            >
-              {copy.confirmDialog.cancel}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={!!revokingId}
-              onClick={async () => {
-                if (!confirmSession) return
-                await handleRevoke(confirmSession.id)
-                setConfirmSession(null)
-              }}
-            >
-              {revokingId ? copy.confirmDialog.confirming : copy.confirmDialog.confirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={copy.confirmDialog.title}
+        description={
+          <>
+            {copy.confirmDialog.descriptionPrefix}{' '}
+            <span className="font-medium text-foreground">
+              {confirmSession?.device_info || copy.unknownDevice}
+            </span>{' '}
+            {copy.confirmDialog.descriptionMiddle(confirmSession?.ip_address)}
+          </>
+        }
+        cancelLabel={copy.confirmDialog.cancel}
+        confirmLabel={copy.confirmDialog.confirm}
+        loadingLabel={copy.confirmDialog.confirming}
+        isLoading={!!revokingId}
+        onConfirm={async () => {
+          if (!confirmSession) return
+          await handleRevoke(confirmSession.id)
+          setConfirmSession(null)
+        }}
+      />
     </Card>
   )
 }

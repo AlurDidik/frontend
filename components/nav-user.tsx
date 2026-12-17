@@ -5,6 +5,7 @@ import Link from "next/link"
 import { IconDotsVertical, IconLogout, IconUserCircle } from "@tabler/icons-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +22,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useLogout } from "@/hooks/use-logout"
+import { t } from "@/lib/locales"
 import { getSession } from "@/lib/session"
 
 function getInitials(name: string) {
@@ -52,7 +54,9 @@ export function NavUser({
   }, [])
 
   const { logout, isLoggingOut } = useLogout(userId)
+  const [confirmOpen, setConfirmOpen] = React.useState(false)
   const initials = getInitials(user.name)
+  const copy = t.auth.common
 
   return (
     <SidebarMenu>
@@ -97,18 +101,36 @@ export function NavUser({
               <DropdownMenuItem asChild>
                 <Link href="/akun">
                   <IconUserCircle />
-                  Pengaturan akun
+                  {copy.account}
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} disabled={isLoggingOut || !userId}>
+            <DropdownMenuItem
+              onSelect={() => setConfirmOpen(true)}
+              disabled={isLoggingOut || !userId}
+            >
               <IconLogout />
-              {isLoggingOut ? "Keluar..." : "Keluar"}
+              {isLoggingOut ? copy.loggingOut : copy.logout}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={copy.logoutConfirm.title}
+        description={copy.logoutConfirm.description}
+        cancelLabel={copy.logoutConfirm.cancel}
+        confirmLabel={copy.logoutConfirm.confirm}
+        loadingLabel={copy.logoutConfirm.confirming}
+        isLoading={isLoggingOut}
+        onConfirm={async () => {
+          await logout()
+          setConfirmOpen(false)
+        }}
+      />
     </SidebarMenu>
   )
 }

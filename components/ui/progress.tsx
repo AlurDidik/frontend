@@ -1,27 +1,30 @@
-import * as React from 'react'
-import { cn } from '@/lib/utils'
+"use client"
 
-export interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
-  value?: number
-  max?: number
-}
+import * as React from "react"
+import { cn } from "cn"
+import { Progress as ProgressPrimitive } from "radix-ui"
 
-export function Progress({ className, value = 0, max = 100, ...props }: ProgressProps) {
-  const clamped = Math.min(Math.max((value / (max || 100)) * 100, 0), 100)
-
+function Progress({
+  className,
+  value,
+  ...props
+}: React.ComponentProps<typeof ProgressPrimitive.Root>) {
   return (
-    <div
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      className={cn('relative h-2 w-full overflow-hidden rounded-full bg-primary/20', className)}
+    <ProgressPrimitive.Root
+      data-slot="progress"
+      className={cn(
+        "relative flex h-2 w-full items-center overflow-x-hidden rounded-2xl bg-muted",
+        className
+      )}
       {...props}
     >
-      <div
-        className="h-full bg-primary transition-all"
-        style={{ width: `${clamped}%` }}
+      <ProgressPrimitive.Indicator
+        data-slot="progress-indicator"
+        className="size-full flex-1 bg-primary transition-all"
+        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
       />
-    </div>
+    </ProgressPrimitive.Root>
   )
 }
+
+export { Progress }

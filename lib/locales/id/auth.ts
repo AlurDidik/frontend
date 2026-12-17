@@ -38,6 +38,14 @@ export const auth = {
     hidePassword: 'Sembunyikan kata sandi',
     switchToDarkMode: 'Aktifkan mode gelap',
     switchToLightMode: 'Aktifkan mode terang',
+    logoutConfirm: {
+      title: 'Keluar dari akun?',
+      description:
+        'Sesi Anda di perangkat ini akan diakhiri dan Anda perlu masuk kembali untuk mengakses aplikasi.',
+      cancel: 'Batal',
+      confirm: 'Ya, Keluar',
+      confirming: 'Keluar...',
+    },
   },
   validation: {
     identifierRequired: 'Username atau email wajib diisi.',

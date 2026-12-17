@@ -1,77 +1,43 @@
-'use client'
+"use client"
 
-import * as React from 'react'
-import { cn } from '@/lib/utils'
+import * as React from "react"
+import { cn } from "cn"
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui"
 
-interface RadioGroupContextValue {
-  value: string
-  onValueChange: (value: string) => void
-  name?: string
-}
-
-const RadioGroupContext = React.createContext<RadioGroupContextValue | null>(null)
-
-export interface RadioGroupProps extends React.HTMLAttributes<HTMLDivElement> {
-  value?: string
-  defaultValue?: string
-  onValueChange?: (value: string) => void
-  name?: string
-}
-
-export function RadioGroup({
-  value: controlledValue,
-  defaultValue = '',
-  onValueChange,
-  name,
+function RadioGroup({
   className,
-  children,
   ...props
-}: RadioGroupProps) {
-  const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue)
-  const value = controlledValue !== undefined ? controlledValue : uncontrolledValue
-
-  const handleChange = React.useCallback(
-    (next: string) => {
-      if (controlledValue === undefined) setUncontrolledValue(next)
-      onValueChange?.(next)
-    },
-    [controlledValue, onValueChange],
-  )
-
+}: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
   return (
-    <RadioGroupContext.Provider value={{ value, onValueChange: handleChange, name }}>
-      <div role="radiogroup" className={cn('grid gap-2', className)} {...props}>
-        {children}
-      </div>
-    </RadioGroupContext.Provider>
+    <RadioGroupPrimitive.Root
+      data-slot="radio-group"
+      className={cn("grid w-full gap-3", className)}
+      {...props}
+    />
   )
 }
 
-export interface RadioGroupItemProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> {
-  value: string
+function RadioGroupItem({
+  className,
+  ...props
+}: React.ComponentProps<typeof RadioGroupPrimitive.Item>) {
+  return (
+    <RadioGroupPrimitive.Item
+      data-slot="radio-group-item"
+      className={cn(
+        "group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-2xl border border-transparent bg-input/90 outline-none group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
+        className
+      )}
+      {...props}
+    >
+      <RadioGroupPrimitive.Indicator
+        data-slot="radio-group-indicator"
+        className="flex size-4 items-center justify-center"
+      >
+        <span className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground dark:size-2.5" />
+      </RadioGroupPrimitive.Indicator>
+    </RadioGroupPrimitive.Item>
+  )
 }
 
-export const RadioGroupItem = React.forwardRef<HTMLInputElement, RadioGroupItemProps>(
-  ({ className, value, ...props }, ref) => {
-    const ctx = React.useContext(RadioGroupContext)
-    if (!ctx) throw new Error('RadioGroupItem must be used inside RadioGroup')
-
-    return (
-      <input
-        ref={ref}
-        type="radio"
-        name={ctx.name}
-        value={value}
-        checked={ctx.value === value}
-        onChange={() => ctx.onValueChange(value)}
-        className={cn(
-          'h-4 w-4 shrink-0 border border-primary text-primary accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
-          className,
-        )}
-        {...props}
-      />
-    )
-  },
-)
-RadioGroupItem.displayName = 'RadioGroupItem'
+export { RadioGroup, RadioGroupItem }

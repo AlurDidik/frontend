@@ -1,19 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { IconLoader2, IconSearch, IconX } from '@tabler/icons-react'
 import { AuthFeedback } from '@/components/auth/auth-feedback'
 import { Field } from '@/components/auth/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -24,8 +18,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { TablePagination } from '@/components/ui/table-pagination'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AppShell } from '@/components/layout/app-shell'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useSessionGuard } from '@/hooks/use-session-guard'
 import {
   authApi,
@@ -52,6 +48,8 @@ const AVAILABLE_ROLES = [
   'APPLICANT',
 ]
 
+const PAGE_SIZE = 10
+
 export default function AdminIamPage() {
   const { session, isChecking } = useSessionGuard()
 
@@ -65,6 +63,9 @@ export default function AdminIamPage() {
   // Users tab state
   const [users, setUsers] = useState<AdminUserItem[]>([])
   const [userSearch, setUserSearch] = useState('')
+  const debouncedUserSearch = useDebouncedValue(userSearch, 350)
+  const hasMountedSearchRef = useRef(false)
+  const [usersPage, setUsersPage] = useState(1)
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [loadingInitialData, setLoadingInitialData] = useState(true)
 
@@ -87,6 +88,7 @@ export default function AdminIamPage() {
 
   // Audit logs tab state
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([])
+  const [auditPage, setAuditPage] = useState(1)
   const [loadingAudit, setLoadingAudit] = useState(false)
 
   // Confirmation dialog state for destructive actions
@@ -102,12 +104,22 @@ export default function AdminIamPage() {
     try {
       const data = await authApi.users({ search: search?.trim() || undefined })
       setUsers(data)
+      setUsersPage(1)
     } catch (err) {
       toastApiError(err, copy.users.loadErrorToast)
     } finally {
       setLoadingUsers(false)
     }
   }, [])
+
+  useEffect(() => {
+    if (!session || loadingInitialData) return
+    if (!hasMountedSearchRef.current) {
+      hasMountedSearchRef.current = true
+      return
+    }
+    void loadUsers(debouncedUserSearch)
+  }, [debouncedUserSearch, loadUsers, loadingInitialData, session])
 
   const loadMenus = useCallback(async () => {
     try {
@@ -124,6 +136,7 @@ export default function AdminIamPage() {
     try {
       const data = await authApi.auditLogs({ limit: 50 })
       setAuditLogs(data)
+      setAuditPage(1)
     } catch (err) {
       toastApiError(err, copy.audit.loadErrorToast)
     } finally {
@@ -469,27 +482,37 @@ export default function AdminIamPage() {
                       {copy.users.description}
                     </CardDescription>
                   </div>
-                  <div className="flex w-full gap-2 sm:w-auto">
+                  <div className="relative w-full sm:w-64">
+                    <IconSearch
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     <Input
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          void loadUsers(userSearch)
-                        }
-                      }}
                       placeholder={copy.users.searchPlaceholder}
                       aria-label={copy.users.searchAriaLabel}
-                      className="h-9 w-full sm:w-56"
+                      className="h-9 w-full pr-9 pl-9"
                     />
-                    <Button variant="outline" size="sm" onClick={() => loadUsers(userSearch)} disabled={loadingUsers}>
-                      {loadingUsers ? copy.users.searchingButton : copy.users.searchButton}
-                    </Button>
+                    {loadingUsers ? (
+                      <IconLoader2
+                        className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    ) : userSearch ? (
+                      <button
+                        type="button"
+                        onClick={() => setUserSearch('')}
+                        aria-label={copy.users.clearSearchAriaLabel}
+                        className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <IconX className="size-3.5" aria-hidden="true" />
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -521,10 +544,7 @@ export default function AdminIamPage() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => {
-                                    setUserSearch('')
-                                    void loadUsers('')
-                                  }}
+                                  onClick={() => setUserSearch('')}
                                 >
                                   {copy.users.resetSearch}
                                 </Button>
@@ -535,7 +555,9 @@ export default function AdminIamPage() {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        users.map((u) => (
+                        users
+                          .slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE)
+                          .map((u) => (
                           <TableRow key={u.id}>
                             <TableCell className="tabular-nums">{u.id}</TableCell>
                             <TableCell className="font-mono text-xs">{u.username}</TableCell>
@@ -578,6 +600,15 @@ export default function AdminIamPage() {
                     </TableBody>
                   </Table>
                 </div>
+                <TablePagination
+                  page={usersPage}
+                  pageSize={PAGE_SIZE}
+                  totalItems={users.length}
+                  onPageChange={setUsersPage}
+                  summaryLabel={copy.pagination.summary}
+                  previousLabel={copy.pagination.previous}
+                  nextLabel={copy.pagination.next}
+                />
               </CardContent>
             </Card>
           </TabsContent>
@@ -690,7 +721,7 @@ export default function AdminIamPage() {
                   </Button>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -720,7 +751,9 @@ export default function AdminIamPage() {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        auditLogs.map((log) => (
+                        auditLogs
+                          .slice((auditPage - 1) * PAGE_SIZE, auditPage * PAGE_SIZE)
+                          .map((log) => (
                           <TableRow key={log.id}>
                             <TableCell className="text-xs tabular-nums text-muted-foreground">{log.created_at}</TableCell>
                             <TableCell className="tabular-nums">{log.user_id ?? '—'}</TableCell>
@@ -737,46 +770,47 @@ export default function AdminIamPage() {
                     </TableBody>
                   </Table>
                 </div>
+                <TablePagination
+                  page={auditPage}
+                  pageSize={PAGE_SIZE}
+                  totalItems={auditLogs.length}
+                  onPageChange={setAuditPage}
+                  summaryLabel={copy.pagination.summary}
+                  previousLabel={copy.pagination.previous}
+                  nextLabel={copy.pagination.next}
+                />
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
       </div>
 
-      <Dialog open={!!confirmTarget} onOpenChange={(open) => { if (!open && !isDeletingTarget) setConfirmTarget(null) }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {confirmTarget?.type === 'user' ? copy.confirmDialog.deleteUserTitle : copy.confirmDialog.deleteMenuTitle}
-            </DialogTitle>
-            <DialogDescription>
-              {confirmTarget?.type === 'user'
-                ? copy.confirmDialog.deleteUserDescription(confirmTarget.item.username)
-                : confirmTarget?.type === 'menu'
-                  ? copy.confirmDialog.deleteMenuDescription(confirmTarget.item.label, confirmTarget.item.code)
-                  : null}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isDeletingTarget}
-              onClick={() => setConfirmTarget(null)}
-            >
-              {copy.confirmDialog.cancel}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isDeletingTarget}
-              onClick={onConfirmDelete}
-            >
-              {isDeletingTarget ? copy.confirmDialog.confirming : copy.confirmDialog.confirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!confirmTarget}
+        onOpenChange={(open) => {
+          if (!open) setConfirmTarget(null)
+        }}
+        title={
+          confirmTarget?.type === 'user'
+            ? copy.confirmDialog.deleteUserTitle
+            : copy.confirmDialog.deleteMenuTitle
+        }
+        description={
+          confirmTarget?.type === 'user'
+            ? copy.confirmDialog.deleteUserDescription(confirmTarget.item.username)
+            : confirmTarget?.type === 'menu'
+              ? copy.confirmDialog.deleteMenuDescription(
+                  confirmTarget.item.label,
+                  confirmTarget.item.code
+                )
+              : null
+        }
+        cancelLabel={copy.confirmDialog.cancel}
+        confirmLabel={copy.confirmDialog.confirm}
+        loadingLabel={copy.confirmDialog.confirming}
+        isLoading={isDeletingTarget}
+        onConfirm={onConfirmDelete}
+      />
     </AppShell>
   )
 }

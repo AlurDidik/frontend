@@ -44,8 +44,7 @@ export const admin = {
       description: 'Cari pengguna, kelola status aktif, buka kunci akun, atau hapus akses.',
       searchPlaceholder: 'Cari username / nama...',
       searchAriaLabel: 'Cari pengguna',
-      searchButton: 'Cari',
-      searchingButton: 'Mencari...',
+      clearSearchAriaLabel: 'Bersihkan pencarian',
       loadErrorToast: 'Gagal memuat daftar user',
       statusUpdatedToast: (username: string) => `Status user @${username} diperbarui`,
       statusErrorToast: 'Gagal memperbarui status user',
@@ -133,6 +132,12 @@ export const admin = {
       cancel: 'Batal',
       confirm: 'Ya, Hapus',
       confirming: 'Menghapus...',
+    },
+    pagination: {
+      summary: (start: number, end: number, total: number) =>
+        `Menampilkan ${start}–${end} dari ${total} data`,
+      previous: 'Sebelumnya',
+      next: 'Berikutnya',
     },
   },
 } as const
