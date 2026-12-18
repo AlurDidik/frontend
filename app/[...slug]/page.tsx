@@ -14,7 +14,7 @@ import { MotionFadeIn } from '@/components/ui/motion'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMenus, flattenMenuItems } from '@/hooks/use-menus'
 import { useSessionGuard } from '@/hooks/use-session-guard'
-import { workspacePulseAnimation } from '@/lib/lottie/workspace-pulse'
+import { notFoundAnimation, workspacePulseAnimation } from '@/lib/lottie'
 import { t } from '@/lib/locales'
 import { MENU_MODULES } from '@/lib/menu-modules'
 import { normalizeAppPath } from '@/lib/menu-routes'
@@ -147,11 +147,19 @@ function DynamicMenuPageContent() {
     <AppShell title={copy.notFoundTitle} description={copy.notFoundShellDescription}>
       <div className="px-4 lg:px-6">
         <Card className="max-w-xl border-border/80">
-          <CardHeader>
-            <CardTitle className="text-lg">{copy.notFoundTitle}</CardTitle>
-            <CardDescription>
-              <span className="font-mono text-xs">{normalizedPath}</span> {copy.notFoundSuffix}
-            </CardDescription>
+          <CardHeader className="space-y-3">
+            <LottiePlayer
+              animationData={notFoundAnimation}
+              loop
+              className="size-16"
+              label={copy.notFoundTitle}
+            />
+            <div className="space-y-1">
+              <CardTitle className="text-lg">{copy.notFoundTitle}</CardTitle>
+              <CardDescription>
+                <span className="font-mono text-xs">{normalizedPath}</span> {copy.notFoundSuffix}
+              </CardDescription>
+            </div>
           </CardHeader>
           <CardContent>
             <Button asChild size="sm">

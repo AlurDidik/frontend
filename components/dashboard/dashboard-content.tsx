@@ -27,7 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useSessionGuard } from "@/hooks/use-session-guard"
 import { useMenus } from "@/hooks/use-menus"
 import { authApi, getErrorMessage, type MeResponse } from "@/lib/auth-api"
-import { workspacePulseAnimation } from "@/lib/lottie/workspace-pulse"
+import { emptyStateAnimation } from "@/lib/lottie"
 import { PERMISSIONS } from "@/lib/rbac"
 import { t } from "@/lib/locales"
 
@@ -566,7 +566,12 @@ export function DashboardContent() {
               </MotionStagger>
             ) : (
               <div className="flex flex-col gap-4 rounded-lg border border-dashed border-border/80 bg-muted/20 px-5 py-6 sm:flex-row sm:items-center">
-                <LottiePlayer animationData={workspacePulseAnimation} loop className="size-12" />
+                <LottiePlayer
+                  animationData={emptyStateAnimation}
+                  loop
+                  className="size-14"
+                  label={copy.quickAccess.emptyTitle}
+                />
                 <div className="min-w-0">
                   <p className="font-medium text-foreground">{copy.quickAccess.emptyTitle}</p>
                   <p className="mt-1 max-w-md text-sm leading-6 text-muted-foreground">
