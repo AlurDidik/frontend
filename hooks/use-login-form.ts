@@ -21,6 +21,7 @@ export function useLoginForm() {
     const formData = new FormData(e.currentTarget)
     const identifier = ((formData.get('identifier') as string) || '').trim()
     const password = (formData.get('password') as string) || ''
+    const rememberMe = formData.get('rememberMe') === 'on'
 
     const nextErrors: Record<string, string> = {}
     if (!identifier) nextErrors.identifier = t.auth.validation.identifierRequired
@@ -33,6 +34,7 @@ export function useLoginForm() {
       const result = await authApi.login({
         identifier,
         password,
+        remember_me: rememberMe,
         user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
       })
 
@@ -41,6 +43,8 @@ export function useLoginForm() {
         refresh_token: result.refresh_token,
         token_type: result.token_type,
         expires_in: result.expires_in,
+        refresh_expires_in: result.refresh_expires_in,
+        remember_me: result.remember_me,
       }
       saveSession(sessionPayload)
       try {

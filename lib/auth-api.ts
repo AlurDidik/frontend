@@ -6,7 +6,7 @@ import {
   saveSession,
   syncSessionCookie,
 } from '@/lib/session'
-import type { ApiError, MessageResponse } from '@/types/api'
+import type { ApiError, MessageResponse, PaginatedResponse } from '@/types/api'
 import type {
   AdminUserItem,
   AssignRoleMenusRequest,
@@ -71,6 +71,37 @@ function toArray<T>(value: unknown, key?: string): T[] {
     if (Array.isArray(obj.items)) return obj.items as T[]
   }
   return []
+}
+
+function toPaginated<T>(
+  value: unknown,
+  key?: string,
+  fallbackPage = 1,
+  fallbackPageSize = 20
+): PaginatedResponse<T> {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>
+    if (Array.isArray(obj.items)) {
+      const items = obj.items as T[]
+      const page = typeof obj.page === 'number' && obj.page > 0 ? obj.page : fallbackPage
+      const pageSize =
+        typeof obj.pageSize === 'number' && obj.pageSize > 0 ? obj.pageSize : fallbackPageSize
+      const totalItems = typeof obj.totalItems === 'number' ? obj.totalItems : items.length
+      const totalPages =
+        typeof obj.totalPages === 'number' && obj.totalPages >= 0
+          ? obj.totalPages
+          : Math.max(1, Math.ceil(totalItems / pageSize))
+      return { items, page, pageSize, totalItems, totalPages }
+    }
+  }
+  const items = toArray<T>(value, key)
+  return {
+    items,
+    page: fallbackPage,
+    pageSize: fallbackPageSize,
+    totalItems: items.length,
+    totalPages: items.length > 0 ? Math.max(1, Math.ceil(items.length / fallbackPageSize)) : 0,
+  }
 }
 
 export class AuthApiError extends Error {
@@ -250,7 +281,16 @@ export const authApi = {
       body: JSON.stringify(body),
     }),
 
-  sessions: () => request<UserSessionItem[]>('/api/v1/auth/sessions', { method: 'GET' }),
+  sessions: async (params?: { page?: number; per_page?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.page !== undefined) qs.set('page', String(params.page))
+    if (params?.per_page !== undefined) qs.set('per_page', String(params.per_page))
+    const query = qs.toString()
+    const res = await request<unknown>(`/api/v1/auth/sessions${query ? `?${query}` : ''}`, {
+      method: 'GET',
+    })
+    return toPaginated<UserSessionItem>(res, 'sessions', params?.page ?? 1, params?.per_page ?? 20)
+  },
 
   revokeSession: (sessionId: string) =>
     request<MessageResponse>(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`, {
@@ -291,15 +331,17 @@ export const authApi = {
       body: JSON.stringify(body),
     }),
 
-  users: async (params?: { search?: string; is_active?: boolean }) => {
+  users: async (params?: { search?: string; is_active?: boolean; page?: number; per_page?: number }) => {
     const qs = new URLSearchParams()
     if (params?.search) qs.set('search', params.search)
     if (params?.is_active !== undefined) qs.set('is_active', String(params.is_active))
+    if (params?.page !== undefined) qs.set('page', String(params.page))
+    if (params?.per_page !== undefined) qs.set('per_page', String(params.per_page))
     const query = qs.toString()
     const res = await request<unknown>(`/api/v1/auth/users${query ? `?${query}` : ''}`, {
       method: 'GET',
     })
-    return toArray<AdminUserItem>(res, 'users')
+    return toPaginated<AdminUserItem>(res, 'users', params?.page ?? 1, params?.per_page ?? 20)
   },
 
   updateUserStatus: (userId: number, body: UpdateUserStatusRequest) =>
@@ -327,16 +369,29 @@ export const authApi = {
       body: JSON.stringify({ permission_codes: permissionCodes }),
     }),
 
-  auditLogs: async (params?: { user_id?: number; event_type?: string; limit?: number }) => {
+  auditLogs: async (params?: {
+    user_id?: number
+    event_type?: string
+    page?: number
+    per_page?: number
+    limit?: number
+  }) => {
     const qs = new URLSearchParams()
     if (params?.user_id !== undefined) qs.set('user_id', String(params.user_id))
     if (params?.event_type) qs.set('event_type', params.event_type)
+    if (params?.page !== undefined) qs.set('page', String(params.page))
+    if (params?.per_page !== undefined) qs.set('per_page', String(params.per_page))
     if (params?.limit !== undefined) qs.set('limit', String(params.limit))
     const query = qs.toString()
     const res = await request<unknown>(`/api/v1/auth/audit-logs${query ? `?${query}` : ''}`, {
       method: 'GET',
     })
-    return toArray<AuditLogItem>(res, 'logs')
+    return toPaginated<AuditLogItem>(
+      res,
+      'logs',
+      params?.page ?? 1,
+      params?.per_page ?? params?.limit ?? 20
+    )
   },
 }
 

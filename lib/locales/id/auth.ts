@@ -64,6 +64,7 @@ export const auth = {
     eyebrow: 'Masuk',
     title: 'Masuk ke akun Anda',
     description: 'Gunakan username atau email yang terdaftar untuk mengakses AlurDidik.',
+    rememberMe: 'Ingat saya (30 hari)',
     submit: 'Masuk',
     submitting: 'Memproses masuk...',
     noAccount: 'Belum punya akun?',

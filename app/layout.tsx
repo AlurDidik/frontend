@@ -1,5 +1,6 @@
 import './globals.css'
 import type { ReactNode } from 'react'
+import { MotionProvider } from '@/components/motion-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -20,8 +21,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="id-ID" suppressHydrationWarning className={cn("font-sans", nunitoSans.variable, manropeHeading.variable)}>
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider>{children}</TooltipProvider>
-          <Toaster />
+          <MotionProvider>
+            <TooltipProvider>{children}</TooltipProvider>
+            <Toaster />
+          </MotionProvider>
         </ThemeProvider>
       </body>
     </html>

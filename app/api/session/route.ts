@@ -26,13 +26,19 @@ export async function POST(request: Request) {
         },
   )
 
+  const defaultMaxAge = body.remember_me ? 60 * 60 * 24 * 30 : 60 * 60 * 24 * 7
+  const maxAge =
+    typeof body.refresh_expires_in === 'number' && Number.isFinite(body.refresh_expires_in) && body.refresh_expires_in > 0
+      ? Math.floor(body.refresh_expires_in)
+      : defaultMaxAge
+
   const res = NextResponse.json({ ok: true })
   res.cookies.set(SESSION_COOKIE_NAME, cookieValue, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge,
   })
   return res
 }

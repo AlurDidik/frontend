@@ -43,3 +43,18 @@ export interface AppError {
 export interface MessageResponse {
   message: string;
 }
+
+export interface PaginationLinks {
+  self: string;
+  next?: string | null;
+  prev?: string | null;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  _links?: PaginationLinks;
+}

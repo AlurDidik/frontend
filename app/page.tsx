@@ -1,7 +1,10 @@
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { LottiePlayer } from '@/components/ui/lottie-player'
+import { MotionFadeIn, MotionInteractive, MotionStagger, MotionStaggerItem } from '@/components/ui/motion'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { workspacePulseAnimation } from '@/lib/lottie/workspace-pulse'
 import { t } from '@/lib/locales'
 import Link from 'next/link'
 
@@ -23,7 +26,7 @@ export default function Home() {
           </div>
 
           <div className="grid items-end gap-10 lg:grid-cols-[1.1fr_0.9fr]">
-            <div>
+            <MotionFadeIn>
               <Badge variant="secondary" className="w-fit">
                 {copy.home.badge}
               </Badge>
@@ -50,26 +53,28 @@ export default function Home() {
                 </Tooltip>
               </div>
               <p className="mt-5 text-sm text-muted-foreground">{copy.home.note}</p>
-            </div>
+            </MotionFadeIn>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <MotionStagger className="grid gap-4 sm:grid-cols-2" stagger={0.04}>
               {copy.shell.features.map((feature, index) => (
-                <div
-                  key={feature.title}
-                  className="rounded-xl border border-border bg-card p-5 shadow-xs"
-                >
-                  <div className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold tabular-nums text-primary">
-                    0{index + 1}
-                  </div>
-                  <p className="text-base font-medium text-foreground">{feature.title}</p>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{feature.description}</p>
-                </div>
+                <MotionStaggerItem key={feature.title}>
+                  <MotionInteractive className="h-full rounded-xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-primary/30">
+                    <div className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold tabular-nums text-primary">
+                      0{index + 1}
+                    </div>
+                    <p className="text-base font-medium text-foreground">{feature.title}</p>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{feature.description}</p>
+                  </MotionInteractive>
+                </MotionStaggerItem>
               ))}
-              <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:col-span-2">
-                <p className="text-sm font-medium text-foreground">{copy.home.flowTitle}</p>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.home.flowDescription}</p>
-              </div>
-            </div>
+              <MotionStaggerItem className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:col-span-2">
+                <LottiePlayer animationData={workspacePulseAnimation} loop className="size-11" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">{copy.home.flowTitle}</p>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{copy.home.flowDescription}</p>
+                </div>
+              </MotionStaggerItem>
+            </MotionStagger>
           </div>
         </div>
       </div>

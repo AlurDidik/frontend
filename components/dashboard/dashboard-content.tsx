@@ -5,22 +5,60 @@ import * as React from "react"
 import {
   IconArrowRight,
   IconCalendarEvent,
+  IconChalkboard,
   IconClipboardList,
+  IconSchool,
   IconShieldCheck,
   IconUser,
+  IconUserPlus,
 } from "@tabler/icons-react"
+import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
 
 import { AuthFeedback } from "@/components/auth/auth-feedback"
+import { useRbac } from "@/components/auth/permission-guard"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
+import { LottiePlayer } from "@/components/ui/lottie-player"
+import { MotionFadeIn, MotionInteractive, MotionStagger, MotionStaggerItem } from "@/components/ui/motion"
+import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSessionGuard } from "@/hooks/use-session-guard"
 import { useMenus } from "@/hooks/use-menus"
 import { authApi, getErrorMessage, type MeResponse } from "@/lib/auth-api"
+import { workspacePulseAnimation } from "@/lib/lottie/workspace-pulse"
+import { PERMISSIONS } from "@/lib/rbac"
 import { t } from "@/lib/locales"
 
 const copy = t.dashboard.content
+
+// Illustrative school fixtures used until dedicated /api/v1/academic/dashboard/summary exists.
+const MOCK_PPDB_TREND = [
+  { week: "M1", applicants: 18, verified: 12 },
+  { week: "M2", applicants: 29, verified: 21 },
+  { week: "M3", applicants: 42, verified: 31 },
+  { week: "M4", applicants: 36, verified: 28 },
+  { week: "M5", applicants: 54, verified: 41 },
+  { week: "M6", applicants: 68, verified: 52 },
+]
+
+const MOCK_QUOTAS = [
+  { label: "Jalur Reguler (Kelas X)", filled: 92, total: 120 },
+  { label: "Jalur Prestasi & Afirmasi", filled: 44, total: 50 },
+  { label: "Mutasi & Pindahan", filled: 12, total: 20 },
+]
+
+const ppdbChartConfig = {
+  applicants: {
+    label: copy.overview.chartApplicantsLabel,
+    color: "var(--chart-1)",
+  },
+  verified: {
+    label: copy.overview.chartVerifiedLabel,
+    color: "var(--chart-2)",
+  },
+} satisfies ChartConfig
 
 type LoadState = "loading" | "ready" | "error"
 
@@ -69,6 +107,10 @@ export function DashboardContent() {
   const { menus, status: menusStatus, error: menusError, reload: reloadMenus } = useMenus({
     enabled: !!session && !isChecking,
   })
+  const { canAny } = useRbac(
+    me?.permissions,
+    me?.role_codes?.length ? me.role_codes : session?.roleCodes
+  )
 
   const quickMenus = React.useMemo(() => {
     const out: { code: string; label: string; path: string; group: string }[] = []
@@ -185,10 +227,16 @@ export function DashboardContent() {
   const menuLoadError = menusError
   const identity = me?.email || session.username || "—"
   const isLoading = status === "loading"
+  const canViewAdmissions = canAny([PERMISSIONS.ADMISSION_READ, PERMISSIONS.ADMISSION_MANAGE])
+  const canViewAcademicMaster = canAny([
+    PERMISSIONS.ACADEMIC_MASTER_READ,
+    PERMISSIONS.ACADEMIC_MASTER_MANAGE,
+  ])
+  const canViewSchoolOverview = canViewAdmissions || canViewAcademicMaster
 
   return (
     <div className="flex flex-col gap-5 px-4 lg:px-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <MotionFadeIn className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <p className="text-xs font-semibold tracking-[0.16em] uppercase text-primary">{copy.eyebrow}</p>
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">{copy.welcome(name)}</h2>
@@ -202,7 +250,7 @@ export function DashboardContent() {
           {session.username ? <span className="text-muted-foreground/60">•</span> : null}
           {session.username ? <span className="font-medium text-foreground/80">{session.username}</span> : null}
         </div>
-      </div>
+      </MotionFadeIn>
 
       {error ? (
         <AuthFeedback variant="error" title={copy.dashboardErrorTitle}>
@@ -226,8 +274,193 @@ export function DashboardContent() {
         </AuthFeedback>
       ) : null}
 
-      <Card className="border-border/80 py-0 shadow-sm">
-        <div className="grid divide-y divide-border/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4 xl:divide-y-0">
+      {canViewSchoolOverview ? (
+        <MotionStagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" stagger={0.04}>
+          {canViewAdmissions ? (
+            <MotionStaggerItem>
+              <MotionInteractive className="h-full">
+                <Card className="h-full border-border/80 py-4 shadow-xs">
+                  <CardContent className="flex flex-col gap-2 px-5">
+                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5">
+                        <IconUserPlus className="size-4 text-primary" aria-hidden="true" />
+                        {copy.overview.kpiPpdbLabel}
+                      </span>
+                      <Badge variant="outline" className="text-[10px] font-normal">
+                        {copy.overview.mockBadge}
+                      </Badge>
+                    </div>
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                      {copy.overview.kpiPpdbValue}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{copy.overview.kpiPpdbDetail}</p>
+                  </CardContent>
+                </Card>
+              </MotionInteractive>
+            </MotionStaggerItem>
+          ) : null}
+          {canViewAcademicMaster ? (
+            <>
+              <MotionStaggerItem>
+                <MotionInteractive className="h-full">
+                  <Card className="h-full border-border/80 py-4 shadow-xs">
+                    <CardContent className="flex flex-col gap-2 px-5">
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <IconSchool className="size-4 text-primary" aria-hidden="true" />
+                          {copy.overview.kpiClassLabel}
+                        </span>
+                        <Badge variant="outline" className="text-[10px] font-normal">
+                          {copy.overview.mockBadge}
+                        </Badge>
+                      </div>
+                      <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                        {copy.overview.kpiClassValue}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{copy.overview.kpiClassDetail}</p>
+                    </CardContent>
+                  </Card>
+                </MotionInteractive>
+              </MotionStaggerItem>
+              <MotionStaggerItem>
+                <MotionInteractive className="h-full">
+                  <Card className="h-full border-border/80 py-4 shadow-xs">
+                    <CardContent className="flex flex-col gap-2 px-5">
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <IconChalkboard className="size-4 text-primary" aria-hidden="true" />
+                          {copy.overview.kpiTeacherLabel}
+                        </span>
+                        <Badge variant="outline" className="text-[10px] font-normal">
+                          {copy.overview.mockBadge}
+                        </Badge>
+                      </div>
+                      <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                        {copy.overview.kpiTeacherValue}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{copy.overview.kpiTeacherDetail}</p>
+                    </CardContent>
+                  </Card>
+                </MotionInteractive>
+              </MotionStaggerItem>
+            </>
+          ) : null}
+          <MotionStaggerItem>
+            <MotionInteractive className="h-full">
+              <Card className="h-full border-border/80 py-4 shadow-xs">
+                <CardContent className="flex flex-col gap-2 px-5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <IconShieldCheck className="size-4 text-primary" aria-hidden="true" />
+                      {copy.stats.activeRolesLabel}
+                    </span>
+                    <Badge variant="secondary" className="text-[10px] font-normal">
+                      {me?.is_active === false ? copy.stats.statusInactive : copy.stats.statusActive}
+                    </Badge>
+                  </div>
+                  <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                    {roleCodes.length > 0 ? copy.stats.activeRolesCount(roleCodes.length) : copy.stats.noRolesValue}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {permissionCount !== null
+                      ? `${permissionCount} ${copy.stats.permissionsLabel.toLowerCase()}`
+                      : identity}
+                  </p>
+                </CardContent>
+              </Card>
+            </MotionInteractive>
+          </MotionStaggerItem>
+        </MotionStagger>
+      ) : null}
+
+      {canViewAdmissions ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
+          <MotionFadeIn delay={0.05}>
+            <Card className="h-full border-border/80 shadow-sm">
+              <CardHeader className="border-b border-border/60 pb-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <CardTitle className="text-base font-semibold">{copy.overview.chartTitle}</CardTitle>
+                    <CardDescription>{copy.overview.chartDescription}</CardDescription>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 text-[11px] font-normal">
+                    {copy.overview.mockBadge}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <ChartContainer config={ppdbChartConfig} className="h-56 w-full">
+                  <AreaChart data={MOCK_PPDB_TREND} margin={{ left: 4, right: 8, top: 8, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="fillApplicants" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--color-applicants)" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="var(--color-applicants)" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id="fillVerified" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--color-verified)" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="var(--color-verified)" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis dataKey="week" tickLine={false} axisLine={false} tickMargin={8} />
+                    <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
+                    <Area
+                      dataKey="applicants"
+                      type="monotone"
+                      fill="url(#fillApplicants)"
+                      stroke="var(--color-applicants)"
+                      strokeWidth={2}
+                    />
+                    <Area
+                      dataKey="verified"
+                      type="monotone"
+                      fill="url(#fillVerified)"
+                      stroke="var(--color-verified)"
+                      strokeWidth={2}
+                    />
+                  </AreaChart>
+                </ChartContainer>
+              </CardContent>
+            </Card>
+          </MotionFadeIn>
+
+          <MotionFadeIn delay={0.08}>
+            <Card className="h-full border-border/80 shadow-sm">
+              <CardHeader className="border-b border-border/60 pb-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <CardTitle className="text-base font-semibold">{copy.overview.quotaTitle}</CardTitle>
+                    <CardDescription>{copy.overview.quotaDescription}</CardDescription>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 text-[11px] font-normal">
+                    {copy.overview.mockBadge}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-5 pt-5">
+                {MOCK_QUOTAS.map((q) => {
+                  const percent = Math.round((q.filled / q.total) * 100)
+                  return (
+                    <div key={q.label} className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className="truncate font-medium text-foreground">{q.label}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                          {copy.overview.quotaCount(q.filled, q.total)} ({percent}%)
+                        </span>
+                      </div>
+                      <Progress value={percent} aria-label={q.label} />
+                    </div>
+                  )
+                })}
+              </CardContent>
+            </Card>
+          </MotionFadeIn>
+        </div>
+      ) : null}
+
+      <MotionFadeIn>
+        <Card className="border-border/80 py-0 shadow-sm">
+          <div className="grid divide-y divide-border/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4 xl:divide-y-0">
           <StatItem
             icon={<IconUser className="size-4" />}
             label={copy.stats.accountLabel}
@@ -285,6 +518,7 @@ export function DashboardContent() {
           />
         </div>
       </Card>
+      </MotionFadeIn>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
         <Card className="border-border/80 shadow-sm">
@@ -309,33 +543,39 @@ export function DashboardContent() {
                 ))}
               </div>
             ) : quickMenus.length > 0 ? (
-              <div className="grid gap-2 sm:grid-cols-2">
+              <MotionStagger className="grid gap-2 sm:grid-cols-2" stagger={0.03}>
                 {quickMenus.map((item) => (
-                  <Link
-                    key={item.code}
-                    href={item.path}
-                    className="group flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{item.label}</p>
-                      <p className="truncate text-xs text-muted-foreground">{item.group}</p>
-                    </div>
-                    <IconArrowRight
-                      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </Link>
+                  <MotionStaggerItem key={item.code}>
+                    <MotionInteractive>
+                      <Link
+                        href={item.path}
+                        className="group flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">{item.label}</p>
+                          <p className="truncate text-xs text-muted-foreground">{item.group}</p>
+                        </div>
+                        <IconArrowRight
+                          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </MotionInteractive>
+                  </MotionStaggerItem>
                 ))}
-              </div>
+              </MotionStagger>
             ) : (
-              <div className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-6">
-                <p className="font-medium text-foreground">{copy.quickAccess.emptyTitle}</p>
-                <p className="mt-1 max-w-md text-sm leading-6 text-muted-foreground">
-                  {copy.quickAccess.emptyDescription}
-                </p>
-                <Button asChild className="mt-4" size="sm">
-                  <Link href="/akun">{copy.quickAccess.emptyCta}</Link>
-                </Button>
+              <div className="flex flex-col gap-4 rounded-lg border border-dashed border-border/80 bg-muted/20 px-5 py-6 sm:flex-row sm:items-center">
+                <LottiePlayer animationData={workspacePulseAnimation} loop className="size-12" />
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">{copy.quickAccess.emptyTitle}</p>
+                  <p className="mt-1 max-w-md text-sm leading-6 text-muted-foreground">
+                    {copy.quickAccess.emptyDescription}
+                  </p>
+                  <Button asChild className="mt-4" size="sm">
+                    <Link href="/akun">{copy.quickAccess.emptyCta}</Link>
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>

@@ -3,15 +3,18 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Suspense } from 'react'
-import { IconArrowLeft, IconTool } from '@tabler/icons-react'
+import { IconArrowLeft } from '@tabler/icons-react'
 
 import { AppShell } from '@/components/layout/app-shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { LottiePlayer } from '@/components/ui/lottie-player'
+import { MotionFadeIn } from '@/components/ui/motion'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMenus, flattenMenuItems } from '@/hooks/use-menus'
 import { useSessionGuard } from '@/hooks/use-session-guard'
+import { workspacePulseAnimation } from '@/lib/lottie/workspace-pulse'
 import { t } from '@/lib/locales'
 import { MENU_MODULES } from '@/lib/menu-modules'
 import { normalizeAppPath } from '@/lib/menu-routes'
@@ -108,12 +111,10 @@ function DynamicMenuPageContent() {
   if (menu && !Module) {
     return (
       <AppShell title={menu.label} description={copy.notImplementedShellDescription}>
-        <div className="px-4 lg:px-6">
+        <MotionFadeIn className="px-4 lg:px-6">
           <Card className="max-w-2xl border-border/80 shadow-sm">
             <CardHeader className="space-y-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <IconTool className="size-5" aria-hidden="true" />
-              </div>
+              <LottiePlayer animationData={workspacePulseAnimation} loop className="size-11" />
               <div className="space-y-1">
                 <CardTitle className="text-lg">{copy.notImplementedTitle}</CardTitle>
                 <CardDescription>
@@ -137,7 +138,7 @@ function DynamicMenuPageContent() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </MotionFadeIn>
       </AppShell>
     )
   }

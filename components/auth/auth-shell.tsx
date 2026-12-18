@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { MotionFadeIn } from '@/components/ui/motion'
 import { t } from '@/lib/locales'
 
 type AuthShellProps = {
@@ -55,7 +56,7 @@ export function AuthShell({ eyebrow = copy.brand.name, title, description, child
               <ThemeToggle className="ml-auto" />
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+            <MotionFadeIn className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
               <div className="mb-6">
                 <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">{eyebrow}</p>
                 <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-[1.7rem]">
@@ -65,7 +66,7 @@ export function AuthShell({ eyebrow = copy.brand.name, title, description, child
               </div>
               {children}
               {footer ? <div className="mt-6 border-t border-border/70 pt-6">{footer}</div> : null}
-            </div>
+            </MotionFadeIn>
             <p className="mt-6 text-center text-xs text-muted-foreground">{copy.brand.copyright}</p>
           </div>
         </div>

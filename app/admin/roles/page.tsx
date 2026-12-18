@@ -1,12 +1,15 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { IconLoader2, IconSearch, IconX } from '@tabler/icons-react'
 import { AuthFeedback } from '@/components/auth/auth-feedback'
+import { invalidateRbacCache, useRbac } from '@/components/auth/permission-guard'
 import { Field } from '@/components/auth/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -23,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AppShell } from '@/components/layout/app-shell'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useSessionGuard } from '@/hooks/use-session-guard'
+import { PERMISSIONS } from '@/lib/rbac'
 import {
   authApi,
   getErrorMessage,
@@ -50,8 +54,35 @@ const AVAILABLE_ROLES = [
 
 const PAGE_SIZE = 10
 
+type FlatMenuOption = {
+  item: MenuItem
+  depth: number
+}
+
+function flattenMenuTree(items: MenuItem[], depth = 0): FlatMenuOption[] {
+  const out: FlatMenuOption[] = []
+  for (const item of items) {
+    out.push({ item, depth })
+    if (item.children?.length) {
+      out.push(...flattenMenuTree(item.children, depth + 1))
+    }
+  }
+  return out
+}
+
 export default function AdminIamPage() {
   const { session, isChecking } = useSessionGuard()
+  const { canAny, isLoaded: rbacLoaded } = useRbac()
+  const canAccessAdminIam = canAny([
+    PERMISSIONS.AUTH_ROLES_READ,
+    PERMISSIONS.AUTH_ROLES_MANAGE,
+    PERMISSIONS.AUTH_PERMISSIONS_READ,
+    PERMISSIONS.AUTH_PERMISSIONS_MANAGE,
+    PERMISSIONS.AUTH_USERS_READ,
+    PERMISSIONS.AUTH_USERS_MANAGE,
+    PERMISSIONS.AUTH_MENUS_MANAGE,
+    PERMISSIONS.AUTH_AUDIT_READ,
+  ])
 
   // Assign Role state
   const [targetUserId, setTargetUserId] = useState('')
@@ -66,6 +97,7 @@ export default function AdminIamPage() {
   const debouncedUserSearch = useDebouncedValue(userSearch, 350)
   const hasMountedSearchRef = useRef(false)
   const [usersPage, setUsersPage] = useState(1)
+  const [usersTotal, setUsersTotal] = useState(0)
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [loadingInitialData, setLoadingInitialData] = useState(true)
 
@@ -84,11 +116,12 @@ export default function AdminIamPage() {
   const [menuParentId, setMenuParentId] = useState('')
   const [editingMenuId, setEditingMenuId] = useState<number | null>(null)
   const [roleMenuTarget, setRoleMenuTarget] = useState('OPERATOR')
-  const [roleMenuCodes, setRoleMenuCodes] = useState('dashboard,account')
+  const [selectedRoleMenuCodes, setSelectedRoleMenuCodes] = useState<string[]>([])
 
   // Audit logs tab state
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([])
   const [auditPage, setAuditPage] = useState(1)
+  const [auditTotal, setAuditTotal] = useState(0)
   const [loadingAudit, setLoadingAudit] = useState(false)
 
   // Confirmation dialog state for destructive actions
@@ -99,12 +132,17 @@ export default function AdminIamPage() {
   >(null)
   const [isDeletingTarget, setIsDeletingTarget] = useState(false)
 
-  const loadUsers = useCallback(async (search?: string) => {
+  const loadUsers = useCallback(async (search?: string, page = 1) => {
     setLoadingUsers(true)
     try {
-      const data = await authApi.users({ search: search?.trim() || undefined })
-      setUsers(data)
-      setUsersPage(1)
+      const data = await authApi.users({
+        search: search?.trim() || undefined,
+        page,
+        per_page: PAGE_SIZE,
+      })
+      setUsers(data.items)
+      setUsersPage(data.page)
+      setUsersTotal(data.totalItems)
     } catch (err) {
       toastApiError(err, copy.users.loadErrorToast)
     } finally {
@@ -118,7 +156,7 @@ export default function AdminIamPage() {
       hasMountedSearchRef.current = true
       return
     }
-    void loadUsers(debouncedUserSearch)
+    void loadUsers(debouncedUserSearch, 1)
   }, [debouncedUserSearch, loadUsers, loadingInitialData, session])
 
   const loadMenus = useCallback(async () => {
@@ -131,12 +169,13 @@ export default function AdminIamPage() {
     }
   }, [])
 
-  const loadAuditLogs = useCallback(async () => {
+  const loadAuditLogs = useCallback(async (page = 1) => {
     setLoadingAudit(true)
     try {
-      const data = await authApi.auditLogs({ limit: 50 })
-      setAuditLogs(data)
-      setAuditPage(1)
+      const data = await authApi.auditLogs({ page, per_page: PAGE_SIZE })
+      setAuditLogs(data.items)
+      setAuditPage(data.page)
+      setAuditTotal(data.totalItems)
     } catch (err) {
       toastApiError(err, copy.audit.loadErrorToast)
     } finally {
@@ -145,23 +184,27 @@ export default function AdminIamPage() {
   }, [])
 
   useEffect(() => {
-    if (!session) return
+    if (!session || !rbacLoaded || !canAccessAdminIam) return
     let active = true
     Promise.all([
-      authApi.users(),
+      authApi.users({ page: 1, per_page: PAGE_SIZE }),
       authApi.roles(),
       authApi.permissionsCatalog(),
       authApi.listMenus({ tree: true }),
-      authApi.auditLogs({ limit: 50 }),
+      authApi.auditLogs({ page: 1, per_page: PAGE_SIZE }),
     ])
       .then(([u, r, p, m, a]) => {
         if (!active) return
-        setUsers(u)
+        setUsers(u.items)
+        setUsersPage(u.page)
+        setUsersTotal(u.totalItems)
         setRoles(r)
         setPermissions(p)
         if (r.length > 0) setSelectedRoleId((prev) => prev || String(r[0].id))
         setMenus(m)
-        setAuditLogs(a)
+        setAuditLogs(a.items)
+        setAuditPage(a.page)
+        setAuditTotal(a.totalItems)
       })
       .catch((err) => {
         if (active) toastApiError(err, 'Gagal memuat data IAM')
@@ -172,7 +215,7 @@ export default function AdminIamPage() {
     return () => {
       active = false
     }
-  }, [session])
+  }, [canAccessAdminIam, rbacLoaded, session])
 
   if (isChecking || !session) {
     return (
@@ -191,6 +234,26 @@ export default function AdminIamPage() {
               </Card>
             ))}
           </div>
+        </div>
+      </AppShell>
+    )
+  }
+
+  if (rbacLoaded && !canAccessAdminIam) {
+    return (
+      <AppShell title={copy.shellTitle} description={copy.shellDescription}>
+        <div className="px-4 lg:px-6">
+          <Card className="max-w-lg border-border/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-lg">{copy.accessDenied.title}</CardTitle>
+              <CardDescription>{copy.accessDenied.description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild size="sm">
+                <Link href="/dashboard">{copy.accessDenied.backToDashboard}</Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </AppShell>
     )
@@ -236,6 +299,7 @@ export default function AdminIamPage() {
       })
       setAssignSuccess(copy.assignRole.successMessage(res.message, parsedId, roleCode))
       setTargetUserId('')
+      if (parsedId === session.userId) invalidateRbacCache()
       toast({ variant: 'success', title: copy.assignRole.successToast })
     } catch (err) {
       setAssignError(getErrorMessage(err))
@@ -249,7 +313,7 @@ export default function AdminIamPage() {
     try {
       await authApi.updateUserStatus(u.id, patch)
       toast({ variant: 'success', title: copy.users.statusUpdatedToast(u.username) })
-      await loadUsers(userSearch)
+      await loadUsers(userSearch, usersPage)
     } catch (err) {
       toastApiError(err, copy.users.statusErrorToast)
     }
@@ -263,7 +327,7 @@ export default function AdminIamPage() {
         const u = confirmTarget.item
         await authApi.deleteUser(u.id)
         toast({ variant: 'success', title: copy.users.deleteSuccessToast(u.username) })
-        await loadUsers(userSearch)
+        await loadUsers(userSearch, usersPage)
       } else {
         const m = confirmTarget.item
         await authApi.deleteMenu(m.id)
@@ -292,6 +356,7 @@ export default function AdminIamPage() {
       .filter(Boolean)
     try {
       await authApi.assignRolePermissions(rid, codes)
+      invalidateRbacCache()
       toast({ variant: 'success', title: copy.rolePermissions.successToast })
     } catch (err) {
       toastApiError(err, copy.rolePermissions.errorToast)
@@ -356,17 +421,22 @@ export default function AdminIamPage() {
 
   const onAssignRoleMenus = async (e: React.FormEvent) => {
     e.preventDefault()
-    const codes = roleMenuCodes
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
     try {
-      await authApi.assignRoleMenus({ role_code: roleMenuTarget, menu_codes: codes })
+      await authApi.assignRoleMenus({ role_code: roleMenuTarget, menu_codes: selectedRoleMenuCodes })
       toast({ variant: 'success', title: copy.menus.roleMenuSuccessToast(roleMenuTarget) })
       await loadMenus()
     } catch (err) {
       toastApiError(err, copy.menus.roleMenuErrorToast)
     }
+  }
+
+  const flatMenuOptions = flattenMenuTree(menus)
+  const roleOptions = roles.length > 0 ? roles.map((r) => r.code) : AVAILABLE_ROLES
+
+  const toggleRoleMenuCode = (code: string, checked: boolean) => {
+    setSelectedRoleMenuCodes((prev) =>
+      checked ? (prev.includes(code) ? prev : [...prev, code]) : prev.filter((c) => c !== code)
+    )
   }
 
   return (
@@ -416,7 +486,7 @@ export default function AdminIamPage() {
                       onChange={(e) => setRoleCode(e.target.value)}
                       className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {AVAILABLE_ROLES.map((code) => (
+                      {roleOptions.map((code) => (
                         <option key={code} value={code}>
                           {code}
                         </option>
@@ -555,9 +625,7 @@ export default function AdminIamPage() {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        users
-                          .slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE)
-                          .map((u) => (
+                        users.map((u) => (
                           <TableRow key={u.id}>
                             <TableCell className="tabular-nums">{u.id}</TableCell>
                             <TableCell className="font-mono text-xs">{u.username}</TableCell>
@@ -603,8 +671,8 @@ export default function AdminIamPage() {
                 <TablePagination
                   page={usersPage}
                   pageSize={PAGE_SIZE}
-                  totalItems={users.length}
-                  onPageChange={setUsersPage}
+                  totalItems={usersTotal}
+                  onPageChange={(nextPage) => void loadUsers(debouncedUserSearch, nextPage)}
                   summaryLabel={copy.pagination.summary}
                   previousLabel={copy.pagination.previous}
                   nextLabel={copy.pagination.next}
@@ -654,35 +722,94 @@ export default function AdminIamPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <form onSubmit={onAssignRoleMenus} className="space-y-3">
+                <form onSubmit={onAssignRoleMenus} className="space-y-4">
                   <Field label={copy.menus.roleMenuTargetLabel} htmlFor="roleMenuTarget">
                     <select
                       id="roleMenuTarget"
                       value={roleMenuTarget}
                       onChange={(e) => setRoleMenuTarget(e.target.value)}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {AVAILABLE_ROLES.map((code) => (
+                      {roleOptions.map((code) => (
                         <option key={code} value={code}>
                           {code}
                         </option>
                       ))}
                     </select>
                   </Field>
-                  <Field label={copy.menus.roleMenuCodesLabel} htmlFor="roleMenuCodes">
-                    <Input
-                      id="roleMenuCodes"
-                      value={roleMenuCodes}
-                      onChange={(e) => setRoleMenuCodes(e.target.value)}
-                    />
-                  </Field>
-                  <Button type="submit" variant="outline" className="w-full">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">{copy.menus.roleMenuCodesLabel}</span>
+                        <Badge variant="secondary" className="tabular-nums font-normal">
+                          {copy.menus.selectedMenusCount(selectedRoleMenuCodes.length)}
+                        </Badge>
+                      </div>
+                      {flatMenuOptions.length > 0 ? (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => setSelectedRoleMenuCodes(flatMenuOptions.map(({ item }) => item.code))}
+                          >
+                            {copy.menus.selectAllMenus}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => setSelectedRoleMenuCodes([])}
+                          >
+                            {copy.menus.clearAllMenus}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border/80 bg-muted/15 p-2">
+                      {flatMenuOptions.length > 0 ? (
+                        flatMenuOptions.map(({ item, depth }) => {
+                          const checked = selectedRoleMenuCodes.includes(item.code)
+                          const checkboxId = `role-menu-${item.code}`
+                          return (
+                            <label
+                              key={item.code}
+                              htmlFor={checkboxId}
+                              style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}
+                              className="flex cursor-pointer items-center justify-between gap-2 rounded-md py-1.5 pr-2 text-sm transition-colors hover:bg-muted/50"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <Checkbox
+                                  id={checkboxId}
+                                  checked={checked}
+                                  onCheckedChange={(val) => toggleRoleMenuCode(item.code, val === true)}
+                                />
+                                <span className="truncate font-medium text-foreground">{item.label}</span>
+                              </div>
+                              <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                                {item.code}
+                              </span>
+                            </label>
+                          )
+                        })
+                      ) : (
+                        <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+                          {copy.menus.noMenusToAssign}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <Button type="submit" variant="outline" className="w-full" disabled={flatMenuOptions.length === 0}>
                     {copy.menus.roleMenuSubmit}
                   </Button>
                 </form>
                 <div className="space-y-2 pt-2">
-                  {menus.map((m) => (
-                    <div key={m.id} className="flex items-center justify-between gap-2 rounded-md border border-border/70 px-3 py-2">
+                  {flatMenuOptions.map(({ item: m, depth }) => (
+                    <div
+                      key={m.id}
+                      style={{ marginLeft: `${depth * 1}rem` }}
+                      className="flex items-center justify-between gap-2 rounded-md border border-border/70 px-3 py-2"
+                    >
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">{m.label} <span className="text-muted-foreground font-normal">({m.code})</span></p>
                         <p className="text-xs text-muted-foreground truncate">{m.path}{m.children?.length ? ` · ${copy.menus.submenuCount(m.children.length)}` : ''}</p>
@@ -716,7 +843,7 @@ export default function AdminIamPage() {
                       {copy.audit.description}
                     </CardDescription>
                   </div>
-                  <Button variant="outline" size="sm" onClick={loadAuditLogs} disabled={loadingAudit}>
+                  <Button variant="outline" size="sm" onClick={() => void loadAuditLogs(auditPage)} disabled={loadingAudit}>
                     {loadingAudit ? copy.audit.loading : copy.audit.reload}
                   </Button>
                 </div>
@@ -751,9 +878,7 @@ export default function AdminIamPage() {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        auditLogs
-                          .slice((auditPage - 1) * PAGE_SIZE, auditPage * PAGE_SIZE)
-                          .map((log) => (
+                        auditLogs.map((log) => (
                           <TableRow key={log.id}>
                             <TableCell className="text-xs tabular-nums text-muted-foreground">{log.created_at}</TableCell>
                             <TableCell className="tabular-nums">{log.user_id ?? '—'}</TableCell>
@@ -773,8 +898,8 @@ export default function AdminIamPage() {
                 <TablePagination
                   page={auditPage}
                   pageSize={PAGE_SIZE}
-                  totalItems={auditLogs.length}
-                  onPageChange={setAuditPage}
+                  totalItems={auditTotal}
+                  onPageChange={(nextPage) => void loadAuditLogs(nextPage)}
                   summaryLabel={copy.pagination.summary}
                   previousLabel={copy.pagination.previous}
                   nextLabel={copy.pagination.next}

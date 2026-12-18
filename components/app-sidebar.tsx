@@ -52,6 +52,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
 } from "@/components/ui/sidebar"
 import { authApi } from "@/lib/auth-api"
 import { useMenus } from "@/hooks/use-menus"
@@ -226,16 +227,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }, [menus, menusStatus])
 
   return (
-    <Sidebar collapsible="offcanvas" {...props}>
+    <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
+            <SidebarMenuButton asChild tooltip="AlurDidik" className="data-[slot=sidebar-menu-button]:p-1.5!">
               <Link href="/dashboard">
-                <span className="inline-flex size-6 items-center justify-center rounded-md bg-primary text-[10px] font-semibold text-primary-foreground">
+                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-[10px] font-semibold text-primary-foreground">
                   AD
                 </span>
-                <span className="text-base font-semibold">AlurDidik</span>
+                <span className="truncate text-base font-semibold">AlurDidik</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -250,6 +251,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarFooter>
         <NavUser user={user} />
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   )
 }

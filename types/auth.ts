@@ -1,16 +1,19 @@
-import type { MessageResponse } from './api'
+import type { MessageResponse, PaginatedResponse } from './api'
 
 export interface LoginRequest {
   identifier: string;
   ip_address?: string | null;
   password: string;
+  remember_me?: boolean;
   user_agent?: string | null;
 }
 
 export interface LoginResponse {
   access_token: string;
   expires_in: number;
+  refresh_expires_in: number;
   refresh_token: string;
+  remember_me: boolean;
   token_type: string;
 }
 
@@ -210,3 +213,7 @@ export interface AuditLogItem {
   user_agent?: string | null;
   user_id?: number | null;
 }
+
+export type PaginatedUsersResponse = PaginatedResponse<AdminUserItem>;
+export type PaginatedSessionsResponse = PaginatedResponse<UserSessionItem>;
+export type PaginatedAuditLogsResponse = PaginatedResponse<AuditLogItem>;

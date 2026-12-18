@@ -5,6 +5,8 @@ export interface SessionPayload {
   refresh_token: string
   token_type: string
   expires_in: number
+  refresh_expires_in?: number
+  remember_me?: boolean
 }
 
 export interface DecodedJwt {
@@ -12,6 +14,7 @@ export interface DecodedJwt {
   username: string
   fullName: string
   roleCodes: string[]
+  permissions?: string[]
 }
 
 function asString(value: unknown): string {
@@ -42,13 +45,16 @@ export function decodeJwtClaims(token: string): DecodedJwt | null {
     const roleCodes = asStringArray(claims.roles).length
       ? asStringArray(claims.roles)
       : asStringArray(claims.role_codes)
+    const permissions = asStringArray(claims.permissions).length
+      ? asStringArray(claims.permissions)
+      : asStringArray(claims.perms)
 
     // If we can't determine a user id, still return a minimal identity when token looks like a JWT.
     if (!Number.isFinite(userId)) {
-      return { userId: 0, username, fullName, roleCodes }
+      return { userId: 0, username, fullName, roleCodes, permissions }
     }
 
-    return { userId, username, fullName, roleCodes }
+    return { userId, username, fullName, roleCodes, permissions }
   } catch {
     return null
   }

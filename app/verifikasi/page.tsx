@@ -7,9 +7,11 @@ import { AuthShell } from "@/components/auth/auth-shell"
 import { Field } from "@/components/auth/field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { LottiePlayer } from "@/components/ui/lottie-player"
 import { Separator } from "@/components/ui/separator"
 import { useVerifyForm } from "@/hooks/use-verify-form"
 import { authApi } from "@/lib/auth-api"
+import { successCheckAnimation } from "@/lib/lottie/success-check"
 import { t } from "@/lib/locales"
 import { toast, toastApiError } from "@/lib/toast"
 
@@ -66,9 +68,15 @@ function VerifyForm() {
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
         {error ? <AuthFeedback variant="error">{error}</AuthFeedback> : null}
         {success ? (
-          <AuthFeedback variant="success" title={copy.verify.successTitle}>
-            {success} {copy.verify.successFollowUp}
-          </AuthFeedback>
+          <div className="flex items-center gap-3 rounded-xl border border-success-border bg-success px-4 py-3 text-success-foreground">
+            <LottiePlayer animationData={successCheckAnimation} className="size-10" />
+            <div className="min-w-0 text-sm">
+              <p className="font-medium">{copy.verify.successTitle}</p>
+              <p className="mt-0.5 leading-6">
+                {success} {copy.verify.successFollowUp}
+              </p>
+            </div>
+          </div>
         ) : null}
 
         <Field label={copy.verify.tokenLabel} htmlFor="token" hint={copy.verify.tokenHint}>

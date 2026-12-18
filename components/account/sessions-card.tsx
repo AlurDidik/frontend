@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TablePagination } from '@/components/ui/table-pagination'
 import { authApi, getErrorMessage, type UserSessionItem } from '@/lib/auth-api'
 import { t } from '@/lib/locales'
 import { toast, toastApiError } from '@/lib/toast'
@@ -24,32 +25,42 @@ function formatSessionTime(value?: string | null) {
   }).format(date)
 }
 
+const PAGE_SIZE = 10
+
 export function SessionsCard() {
   const [sessions, setSessions] = useState<UserSessionItem[]>([])
+  const [page, setPage] = useState(1)
+  const [totalItems, setTotalItems] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [revokingId, setRevokingId] = useState<string | null>(null)
   const [confirmSession, setConfirmSession] = useState<UserSessionItem | null>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (targetPage = page) => {
     setLoading(true)
     setError(null)
     try {
-      const data = await authApi.sessions()
-      setSessions(data)
+      const data = await authApi.sessions({ page: targetPage, per_page: PAGE_SIZE })
+      setSessions(data.items)
+      setPage(data.page)
+      setTotalItems(data.totalItems)
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [page])
 
   useEffect(() => {
     let active = true
     authApi
-      .sessions()
+      .sessions({ page: 1, per_page: PAGE_SIZE })
       .then((data) => {
-        if (active) setSessions(data)
+        if (active) {
+          setSessions(data.items)
+          setPage(data.page)
+          setTotalItems(data.totalItems)
+        }
       })
       .catch((err) => {
         if (active) setError(getErrorMessage(err))
@@ -67,7 +78,7 @@ export function SessionsCard() {
     try {
       await authApi.revokeSession(id)
       toast({ variant: 'success', title: copy.revokeSuccessToast })
-      await load()
+      await load(page)
     } catch (err) {
       toastApiError(err, copy.revokeErrorToast)
     } finally {
@@ -92,7 +103,7 @@ export function SessionsCard() {
             </div>
             <CardDescription>{copy.description}</CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="shrink-0">
+          <Button variant="outline" size="sm" onClick={() => void load(page)} disabled={loading} className="shrink-0">
             <IconRefresh className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{loading ? copy.loading : copy.refresh}</span>
           </Button>
@@ -121,6 +132,7 @@ export function SessionsCard() {
             <p className="mt-1 text-sm text-muted-foreground">{copy.emptyDescription}</p>
           </div>
         ) : (
+          <>
           <div className="space-y-3">
             {sessions.map((s) => {
               const isRevoked = !!s.revoked_at
@@ -164,6 +176,15 @@ export function SessionsCard() {
               )
             })}
           </div>
+          <div className="mt-4">
+            <TablePagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              totalItems={totalItems}
+              onPageChange={(nextPage) => void load(nextPage)}
+            />
+          </div>
+          </>
         )}
       </CardContent>
 
